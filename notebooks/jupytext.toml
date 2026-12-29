@@ -1,0 +1,2 @@
+# notebooks/ 配下の .ipynb と .py を同期する
+formats = "ipynb,py:percent"
