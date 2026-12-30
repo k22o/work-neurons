@@ -164,25 +164,9 @@ from dataclasses import dataclass, replace
 import matplotlib.pyplot as plt
 import numpy as np
 
-BLUE, ORANGE, GRAY, INK = "#257de0", "#f47230", "#666666", "#191919"
+from neurons.plotting import BLUE, GRAY, INK, ORANGE, apply_style
 
-plt.rcParams.update(
-    {
-        "figure.dpi": 110,
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-        "axes.edgecolor": "#c2c2c2",
-        "axes.labelcolor": GRAY,
-        "axes.titlecolor": INK,
-        "axes.titlesize": 11,
-        "axes.titlelocation": "left",
-        "xtick.color": GRAY,
-        "ytick.color": GRAY,
-        "text.color": INK,
-        "lines.linewidth": 2,
-        "legend.frameon": False,
-    }
-)
+apply_style()
 
 
 # %%
