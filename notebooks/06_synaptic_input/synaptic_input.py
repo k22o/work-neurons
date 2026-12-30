@@ -11,9 +11,8 @@
 # 2. 直感的な説明
 # 3. 数式の導出
 # 4. 実装
-# 5. 理論値との比較
-# 6. パラメータを変える実験
-# 7. 演習問題、まとめ、参考文献
+# 5. パラメータを変える実験
+# 6. 演習問題、まとめ、参考文献
 
 # %% [markdown]
 # ## 1. 主要な用語
@@ -242,40 +241,13 @@ plt.show()
 # 抑制は、ニューロンが発火に近づいたときに強く働きます。
 
 # %% [markdown]
-# ## 5. 理論値との比較
+# ## 5. パラメータを変える実験
 #
-# この節の目的は、計算の正しさを確かめ、抑制が膜電位の平均と変動をどう変えるかを式で説明することです。
-# 実際のニューロンとの比較ではありません。
+# ### 5.1 抑制を強めると発火はどう変わるか
 #
 # 興奮性のシナプス前ニューロン800個を 5 Hz で発火させ、抑制性の200個の発火率を0から 5 Hz まで変えます。
-# しきい値を無限大にして発火を止め、膜電位の平均と標準偏差を3.3節の近似式と比べます。
-
 
 # %%
-def theory(rate_e, rate_i, params):
-    """膜電位の平均と標準偏差 [mV]、入力があるときの膜時定数 [ms] を近似式で求める。"""
-    inputs = [(exc, rate_e / 1000), (inh, rate_i / 1000)]
-    g_l = 1 / params.r
-    g_mean = [s.n * r * s.w * s.tau for s, r in inputs]
-    g_tot = g_l + sum(g_mean)
-    v_mean = (
-        g_l * params.e_l + sum(g * s.e_rev for g, (s, _) in zip(g_mean, inputs))
-    ) / g_tot
-    tau_eff = params.c / g_tot
-    var = sum(
-        s.n
-        * r
-        * s.w**2
-        * s.tau
-        / 2
-        * ((s.e_rev - v_mean) / g_tot) ** 2
-        * s.tau
-        / (s.tau + tau_eff)
-        for s, r in inputs
-    )
-    return v_mean, np.sqrt(var), tau_eff
-
-
 rng = np.random.default_rng(0)
 duration = 60_000.0  # 60秒 [ms]
 rate_e = 5.0
@@ -288,52 +260,6 @@ inputs = [
     for r in rates_i
 ]
 
-no_spike = replace(p, v_th=np.inf)
-settled = round(100 / dt)  # 入力を始めた直後の 100 ms は除く
-free = np.array([simulate(g_e, g_i, dt, no_spike)[0][settled:] for g_e, g_i in inputs])
-v_mean, v_sd = free.mean(axis=1), free.std(axis=1)
-
-fine = np.linspace(0, 5, 100)
-mean_theory, sd_theory, _ = np.array([theory(rate_e, r, p) for r in fine]).T
-
-fig, axes = plt.subplots(1, 2, figsize=(9, 3.4), sharex=True)
-for ax, line, dots, name in zip(
-    axes, [mean_theory, sd_theory], [v_mean, v_sd], ["Mean of V (mV)", "SD of V (mV)"]
-):
-    ax.plot(fine, line, color=ORANGE, label="Theory")
-    ax.plot(rates_i, dots, "o", color=BLUE, ms=7, mec="white", label="Simulation")
-    ax.set_xlabel("Inhibitory presynaptic rate (Hz)")
-    ax.set_ylabel(name)
-axes[0].axhline(p.v_th, color=GRAY, lw=1, ls="--")
-axes[0].text(0, p.v_th - 1.3, "threshold", color=GRAY, fontsize=9)
-axes[1].set_ylim(0, 3)
-axes[0].legend()
-fig.tight_layout()
-plt.show()
-
-expected = np.array([theory(rate_e, r, p) for r in rates_i])
-assert np.abs(v_mean - expected[:, 0]).max() < 0.3
-assert np.abs(v_sd / expected[:, 1] - 1).max() < 0.1
-for r, tau_eff in zip(rates_i[[0, -1]], expected[[0, -1], 2]):
-    print(
-        f"抑制 {r:.0f} Hz: 入力があるときの膜時定数 = {tau_eff:.1f} ms（入力なしでは {p.tau:.0f} ms）"
-    )
-
-# %% [markdown]
-# 近似式はシミュレーションとよく一致します。
-#
-# 抑制を強めると、膜電位の平均は約 15 mV 下がり、しきい値を下回ります。
-# 一方、標準偏差は下がるどころか、抑制がないときより大きくなります。
-# 抑制は、平均を打ち消しても変動は打ち消しません。
-
-# %% [markdown]
-# ## 6. パラメータを変える実験
-#
-# ### 6.1 抑制を強めると発火はどう変わるか
-#
-# 5節と同じ入力で、しきい値を元に戻して発火させます。
-
-# %%
 results = [simulate(g_e, g_i, dt, p) for g_e, g_i in inputs]
 rates_out = np.array([len(spikes) / duration * 1000 for _, spikes in results])
 cvs = np.array([cv(spikes) for _, spikes in results])
@@ -375,16 +301,74 @@ for r, out, c in zip(rates_i, rates_out, cvs):
 # 抑制がないと、ニューロンは速く規則的に発火します。
 # 抑制を強めると発火率が下がり、CVはポアソン過程の1に近づきます。
 # 抑制が 5 Hz のときは発火が130回ほどしかないため、CVの推定には誤差があります。
-# この変化は、発火の仕組みが次の2つの間で切り替わることを表します。
+#
+# 発火が不規則になる理由を、膜電位の平均と標準偏差から調べます。
+# 発火とリセットの影響を除くため、しきい値を無限大にして、同じ入力をもう一度与えます。
+
+
+# %%
+def theory(rate_e, rate_i, params):
+    """膜電位の平均と標準偏差 [mV]、入力があるときの膜時定数 [ms] を近似式で求める。"""
+    inputs = [(exc, rate_e / 1000), (inh, rate_i / 1000)]
+    g_l = 1 / params.r
+    g_mean = [s.n * r * s.w * s.tau for s, r in inputs]
+    g_tot = g_l + sum(g_mean)
+    v_mean = (
+        g_l * params.e_l + sum(g * s.e_rev for g, (s, _) in zip(g_mean, inputs))
+    ) / g_tot
+    tau_eff = params.c / g_tot
+    var = sum(
+        s.n
+        * r
+        * s.w**2
+        * s.tau
+        / 2
+        * ((s.e_rev - v_mean) / g_tot) ** 2
+        * s.tau
+        / (s.tau + tau_eff)
+        for s, r in inputs
+    )
+    return v_mean, np.sqrt(var), tau_eff
+
+
+no_spike = replace(p, v_th=np.inf)
+settled = round(100 / dt)  # 入力を始めた直後の 100 ms は除く
+free = np.array([simulate(g_e, g_i, dt, no_spike)[0][settled:] for g_e, g_i in inputs])
+v_mean, v_sd = free.mean(axis=1), free.std(axis=1)
+
+fig, axes = plt.subplots(1, 2, figsize=(9, 3.2), sharex=True)
+axes[0].plot(rates_i, v_mean, "o-", color=BLUE, mec="white", ms=7)
+axes[0].axhline(p.v_th, color=GRAY, lw=1, ls="--")
+axes[0].text(0, p.v_th - 1.3, "threshold", color=GRAY, fontsize=9)
+axes[0].set_ylabel("Mean of V (mV)")
+axes[1].plot(rates_i, v_sd, "o-", color=BLUE, mec="white", ms=7)
+axes[1].set_ylabel("SD of V (mV)")
+axes[1].set_ylim(0, 3)
+for ax in axes:
+    ax.set_xlabel("Inhibitory presynaptic rate (Hz)")
+fig.tight_layout()
+plt.show()
+
+# 3.3節の近似式と一致することを確かめる
+expected = np.array([theory(rate_e, r, p) for r in rates_i])
+assert np.abs(v_mean - expected[:, 0]).max() < 0.3
+assert np.abs(v_sd / expected[:, 1] - 1).max() < 0.1
+
+# %% [markdown]
+# 抑制を強めると、膜電位の平均は約 15 mV 下がり、しきい値を下回ります。
+# 一方、標準偏差は、抑制がないときより大きくなります。
+# 3.3節の式のとおり、抑制は平均を打ち消しても、変動は打ち消しません。
+#
+# そのため、発火の仕組みは次の2つの間で切り替わります。
 #
 # | 状態 | 膜電位の平均 | 発火のきっかけ | 発火 |
 # | --- | --- | --- | --- |
 # | 平均駆動（mean-driven） | しきい値より高い | 平均の入力が膜電位をしきい値まで上げる | 規則的 |
 # | ゆらぎ駆動（fluctuation-driven） | しきい値より低い | 入力の変動がたまたましきい値を超える | 不規則 |
 #
-# ### 6.2 発火率が同じでも不規則になるか
+# ### 5.2 発火率が同じでも不規則になるか
 #
-# 6.1節では、抑制によって発火率も下がりました。
+# 5.1節では、抑制によって発火率も下がりました。
 # CVが上がったのは、発火率が下がったためかもしれません。
 # そこで、発火率がほぼ同じになる2つの条件を比べます。
 #
@@ -423,7 +407,7 @@ assert cv_b > cv_a + 0.15
 # つまり、**抑制の役割は、発火を減らすことだけではありません。発火のタイミングも不規則にします。**
 
 # %% [markdown]
-# ## 7. 演習問題、まとめ、参考文献
+# ## 6. 演習問題、まとめ、参考文献
 #
 # ### 演習問題
 #
@@ -437,12 +421,12 @@ assert cv_b > cv_a + 0.15
 # <details>
 # <summary>ヒント</summary>
 #
-# 1. `inh = replace(inh, e_rev=-65.0)` とし、6.1節を実行し直します。
+# 1. `inh = replace(inh, e_rev=-65.0)` とし、5.1節を実行し直します。
 #    3.3節の $\bar{V}$ の式で、$\bar{g}_i$ が分母にも含まれることに注目してください。
 # 2. 3.2節の式に、$w$ を半分、$K$ を2倍にして代入します。平均と標準偏差で変わり方が違います。
-#    発火率は、`exc = replace(exc, n=1600, w=0.0015)`、`inh = replace(inh, n=400, w=0.006)` とし、5節から実行し直して求めます。
+#    発火率は、`exc = replace(exc, n=1600, w=0.0015)`、`inh = replace(inh, n=400, w=0.006)` とし、5.1節から実行し直して求めます。
 # 3. `theory(5, 5, p)` と `theory(10, 10, p)` を比べます。漏れ電流のコンダクタンスは変わらない点が手がかりです。
-#    発火率は、6.2節と同じように `poisson_input` と `simulate` を使い、別のセルで求めます。
+#    発火率は、5.2節と同じように `poisson_input` と `simulate` を使い、別のセルで求めます。
 #
 # 試した後は、パラメータを元に戻してください。
 #
