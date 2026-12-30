@@ -378,16 +378,8 @@ print(f"最大 {v.max():.1f} mV、最小 {v.min():.1f} mV、半値幅 {half_widt
 # 3. $n$ が戻りきるまで、膜電位は静止膜電位より低くなる。
 
 # %% [markdown]
-# ## 5. 既知の結果との比較
-#
-# このモデルの式は、LIFのように手では解けません。
-# そこで、高精度な数値計算の結果や、よく知られた性質と比べます。
-#
-# ### 5.1 高精度な解法との比較
-#
-# SciPyの `solve_ivp` は、誤差が小さくなるように時間刻みを自動で調節します。
-# 許容誤差を十分に小さくした結果を基準とし、オイラー法の発火時刻のずれを調べます。
-# 発火時刻は、膜電位が 0 mV を下から横切る時刻とします。
+# 時間刻み（time step）は、高精度な解法と比べて、誤差が十分に小さいことを確かめた値を使います。
+# 波形を見る実験では 0.01 ms、多くの条件を調べる実験では 0.02 ms です。
 
 
 # %%
@@ -397,6 +389,7 @@ def spike_times(v, dt):
     return (k - v[k] / (v[k + 1] - v[k])) * dt
 
 
+# SciPyの solve_ivp で高精度に求めた発火時刻と比べる
 amp, duration = 10.0, 50
 t = np.arange(round(duration / dt) + 1) * dt
 reference = solve_ivp(
@@ -410,29 +403,20 @@ reference = solve_ivp(
 reference_spikes = spike_times(reference, dt)
 
 errors = {}
-for step in [0.04, 0.02, 0.01]:
+for step in [0.02, 0.01]:
     v = simulate_hh(np.full(round(duration / step), amp), step)[0]
     errors[step] = np.abs(spike_times(v, step) - reference_spikes).max()
-    print(f"dt = {step} ms: 発火時刻のずれは最大 {errors[step]:.3f} ms")
-
-fig, ax = plt.subplots(figsize=(7, 3))
-ax.plot(t, reference, color=BLUE, label="solve_ivp")
-ax.plot(t, v, color=INK, ls=":", label=f"Euler (dt = {dt} ms)")
-ax.set_xlabel("Time (ms)")
-ax.set_ylabel("V (mV)")
-ax.set_ylim(top=75)
-ax.legend(ncols=2, loc="upper right")
-fig.tight_layout()
-plt.show()
 
 assert errors[0.01] < 0.03
-assert 1.7 < errors[0.02] / errors[0.01] < 2.3
+assert 1.7 < errors[0.02] / errors[0.01] < 2.3  # 誤差は時間刻みに比例する
 
 # %% [markdown]
-# 時間刻みを半分にすると、ずれもほぼ半分になります。01で確かめた、オイラー法の1次精度と同じ性質です。
-# 以降は、波形を見る実験では 0.01 ms、多くの条件を調べる実験では 0.02 ms を使います。
+# ## 5. 既知の結果との比較
 #
-# ### 5.2 全か無かの法則
+# このモデルの式は、LIFのように手では解けません。
+# そこで、よく知られた性質が現れるかどうかを確かめます。
+#
+# ### 5.1 全か無かの法則
 #
 # スパイクには、**全か無かの法則**（all-or-none law）が知られています。
 # 刺激が弱ければスパイクは生じず、ある強さを超えると、ほぼ同じ大きさのスパイクが生じるという性質です。
@@ -469,7 +453,7 @@ assert peaks[amps >= threshold].min() > 20
 # このしきい値は、式のどこにも書かれていません。
 # 流れ込む Na⁺ が、流れ出る K⁺ と漏れに勝てるかどうかの境目として現れたものです。
 #
-# ### 5.3 一定電流への反応
+# ### 5.2 一定電流への反応
 #
 # 一定の電流を流し続け、電流と発火率の関係を調べます。
 # このモデルでは、ある電流を超えると、低い発火率を経ずに約 50 Hz で発火し始めることが知られています。
@@ -630,8 +614,9 @@ plt.show()
 # <summary>ヒント</summary>
 #
 # 1. `pulse(-5, onset=10, width=20, duration=60, dt=dt)` を使います。止めた直後の $h$ と $n$ を、静止時の値と比べてください。
-# 2. 5.2節のコードで `width` と `amps` の範囲を変えます。0.2 ms では 40 μA/cm² 程度まで調べてください。
-# 3. `rates` の戻り値を `return 3 * alpha, 3 * beta` に変えて、4節のスパイクを描き直します。
+# 2. 5.1節のコードで `width` と `amps` の範囲を変えます。0.2 ms では 40 μA/cm² 程度まで調べてください。
+# 3. `rates` の戻り値を `return 3 * alpha, 3 * beta` に変えて、4節のスパイクを描くセルまで実行し直します。
+#    その後にある時間刻みの検算は、速さを変えるとエラーになるので実行しません。
 #    試した後は元に戻してください。
 #
 # </details>
