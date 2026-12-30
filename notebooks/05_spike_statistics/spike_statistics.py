@@ -251,8 +251,6 @@ plt.show()
 # %% [markdown]
 # ## 5. 理論値との比較
 #
-# ### 5.1 ISIとスパイク数の分布
-#
 # 20 Hz で 1000秒分のスパイク列を作り、ISIとスパイク数の分布を理論式と比べます。
 # スパイク数は、500 ms の時間窓ごとに数えます。
 
@@ -301,56 +299,6 @@ print(f"スパイク数の平均: {counts.mean():.2f}、分散: {counts.var(ddof
 # ISIは平均と標準偏差が、スパイク数は平均と分散がほぼ等しくなり、CVとFano因子が1になる理由を確かめられます。
 #
 # 最も起こりやすいISIは、平均の 50 ms ではなく0の近くです。
-#
-# ### 5.2 発火率を変えても1か
-#
-# 発火率を変えて、CVとFano因子を測ります。
-# 有限のデータから求めた値は、理論値の周りでばらつきます。このばらつきの大きさを標準誤差（standard error）と呼びます。
-# ポアソン過程では、およその標準誤差は次の式で表せます。
-# $n$ はISIの数、$M$ は時間窓の数です。
-#
-# $$
-# \mathrm{SE}(C_V) \approx \frac{1}{\sqrt{n}}, \qquad \mathrm{SE}(F) \approx \sqrt{\frac{2}{M - 1}}
-# $$
-
-# %%
-rates = np.array([5, 10, 20, 40, 80])
-cvs, fanos, cv_se = [], [], []
-for r in rates:
-    s = poisson_train(r, duration, rng)
-    cvs.append(cv(s))
-    cv_se.append(1 / np.sqrt(len(s) - 1))
-    fanos.append(fano(count_spikes(s, window, duration)))
-cvs, fanos, cv_se = map(np.array, (cvs, fanos, cv_se))
-fano_se = np.sqrt(2 / (duration / window - 1))
-
-fig, axes = plt.subplots(1, 2, figsize=(8, 3.2), sharex=True, sharey=True)
-for ax, values, se, name in zip(
-    axes, [cvs, fanos], [cv_se, fano_se], ["CV", "Fano factor"]
-):
-    ax.axhline(1, color=GRAY, lw=1, ls="--")
-    ax.errorbar(rates, values, yerr=2 * se, fmt="o", color=BLUE, ms=6)
-    ax.set_xscale("log")
-    ax.set_xticks(rates, rates)
-    ax.set_xticks([], minor=True)
-    ax.set_ylim(0.8, 1.2)
-    ax.set_xlabel("Firing rate (Hz)")
-    ax.set_title(f"{name} (bars: 2 SE)")
-fig.tight_layout()
-plt.show()
-
-assert (np.abs(cvs - 1) < 4 * cv_se).all()
-assert (np.abs(fanos - 1) < 4 * fano_se).all()
-for r, c, f in zip(rates, cvs, fanos):
-    print(f"{r:2d} Hz: CV = {c:.3f}, Fano因子 = {f:.3f}")
-
-# %% [markdown]
-# 点線は理論値の1です。発火率を16倍に変えても、CVとFano因子は誤差の範囲で1のままです。
-# そのため、発火率の違うニューロンにも、1という同じ基準を使えます。
-# ただし不応期があると、値は発火率にも左右されます（6.1節）。
-#
-# 一方、記録が短いと推定値は大きくばらつきます。
-# たとえば試行が20回なら、Fano因子の標準誤差は約0.3です。1.2という値が出ても、1より大きいとは言い切れません。
 
 # %% [markdown]
 # ## 6. パラメータを変える実験
