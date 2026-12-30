@@ -26,5 +26,5 @@ dev = [
 ]
 
 [tool.ruff]
-# notebooks/*.py は .ipynb と同期するため、.ipynb だけを検査・整形する
-extend-exclude = ["notebooks/*.py"]
+# notebooks/ 配下の .py は .ipynb と同期するため、.ipynb だけを検査・整形する
+extend-exclude = ["notebooks/**/*.py"]
