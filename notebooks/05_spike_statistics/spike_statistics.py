@@ -41,11 +41,12 @@
 # | CV | Coefficient of Variation、変動係数 | $C_V$ | ISIの標準偏差を平均で割った値 |
 # | Fano因子 | Fano factor | $F$ | スパイク数の分散を平均で割った値 |
 #
-# **確率の道具**
+# **確率の用語**
 #
 # | 用語 | 英語 | 記号 | 説明 |
 # | --- | --- | --- | --- |
 # | ポアソン過程 | Poisson process | | どの瞬間も、過去と無関係に同じ確率で出来事が起こるモデル |
+# | ポアソン分布 | Poisson distribution | | ポアソン過程で、一定時間に起こる回数が従う確率分布 |
 # | 指数分布 | exponential distribution | | ポアソン過程の間隔が従う確率分布 |
 
 # %% [markdown]
@@ -78,7 +79,7 @@
 # P(N = k) = \binom{n}{k} \left( \frac{rT}{n} \right)^k \left( 1 - \frac{rT}{n} \right)^{n-k}
 # $$
 #
-# 区間を細かくして $n \to \infty$ とすると、ポアソン分布（Poisson distribution）になります。
+# 区間を細かくして $n \to \infty$ とすると、ポアソン分布になります。
 #
 # $$
 # P(N = k) = \frac{(rT)^k}{k!} e^{-rT}
