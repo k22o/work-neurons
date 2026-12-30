@@ -171,6 +171,7 @@ import numpy as np
 from scipy import stats
 
 from neurons.plotting import BLUE, GRAY, ORANGE, apply_style
+from neurons.spikes import cv
 
 apply_style()
 
@@ -198,15 +199,9 @@ def poisson_train(rate, duration, rng, t_ref=0.0):
 
 
 # %% [markdown]
-# 物差しも関数にします。
+# 物差しも関数にします。CVを求める`cv`は、ほかの回でも使うため`src/neurons/spikes.py`に置いています。
 
 # %%
-def cv(spikes):
-    """スパイク列のCVを求める。"""
-    isi = np.diff(spikes)
-    return isi.std() / isi.mean()
-
-
 def count_spikes(spikes, window, duration):
     """記録を長さ window の時間窓に区切り、窓ごとのスパイク数を返す。"""
     n_windows = int(duration / window)
@@ -452,7 +447,7 @@ plt.show()
 # 1. 二項分布の平均は $np$、分散は $np(1-p)$ です。$p = r \Delta t$ を代入します。
 # 2. 1秒ずつ `poisson_train(r, 1000, rng)` で作り、開始時刻を足してから `np.concatenate` でつなぎます。
 #    Fano因子は、同じ手順で多数の試行を作り、試行の全体で数えたスパイク数から求めます。
-# 3. 01のノートブックに `cv` 関数を写して使います。平均 1.4 nA と 3.0 nA を比べてください。
+# 3. 01のノートブックで `from neurons.spikes import cv` を実行して使います。平均 1.4 nA と 3.0 nA を比べてください。
 #    ノイズの標準偏差はそろえます。CVの推定には多くのスパイクが必要なので、10秒以上計算してください。
 #
 # </details>
