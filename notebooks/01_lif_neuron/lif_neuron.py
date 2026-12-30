@@ -159,40 +159,23 @@
 # グラフ内の文字は、どの環境でも表示できるように英語にしています。
 
 # %%
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 import matplotlib.pyplot as plt
 import numpy as np
 
+from neurons.lif import LIFParams
 from neurons.plotting import BLUE, GRAY, INK, ORANGE, apply_style
 
 apply_style()
 
+# %% [markdown]
+# パラメータは、ほかの回でも使うため`src/neurons/lif.py`の`LIFParams`にまとめています。
+# 単位は、膜電位が mV、膜抵抗 `r` が MΩ、膜容量 `c` が nF、不応期 `t_ref` が ms です。
 
 # %%
-@dataclass(frozen=True)
-class LIFParams:
-    """LIFモデルのパラメータ。"""
-
-    e_l: float = -65.0  # 静止膜電位 [mV]
-    v_th: float = -50.0  # しきい値 [mV]
-    v_reset: float = -65.0  # リセット電位 [mV]
-    r: float = 10.0  # 膜抵抗 [MΩ]
-    c: float = 1.0  # 膜容量 [nF]
-    t_ref: float = 2.0  # 不応期 [ms]
-
-    @property
-    def tau(self) -> float:
-        """膜時定数 [ms]。"""
-        return self.r * self.c
-
-    @property
-    def i_th(self) -> float:
-        """発火に必要な最小の定常電流 [nA]。"""
-        return (self.v_th - self.e_l) / self.r
-
-
 p = LIFParams()
+print(p)
 print(f"tau = {p.tau:.1f} ms, I_th = {p.i_th:.2f} nA")
 
 # %% [markdown]
