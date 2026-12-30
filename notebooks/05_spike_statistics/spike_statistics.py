@@ -171,7 +171,7 @@ import numpy as np
 from scipy import stats
 
 from neurons.plotting import BLUE, GRAY, ORANGE, apply_style
-from neurons.spikes import cv
+from neurons.spikes import count_spikes, cv, fano
 
 apply_style()
 
@@ -199,20 +199,11 @@ def poisson_train(rate, duration, rng, t_ref=0.0):
 
 
 # %% [markdown]
-# 物差しも関数にします。CVを求める`cv`は、ほかの回でも使うため`src/neurons/spikes.py`に置いています。
-
-# %%
-def count_spikes(spikes, window, duration):
-    """記録を長さ window の時間窓に区切り、窓ごとのスパイク数を返す。"""
-    n_windows = int(duration / window)
-    edges = np.arange(n_windows + 1) * window
-    return np.histogram(spikes, bins=edges)[0]
-
-
-def fano(counts):
-    """スパイク数のFano因子を求める。"""
-    return counts.var(ddof=1) / counts.mean()
-
+# 物差しの関数は、ほかの回でも使うため`src/neurons/spikes.py`に置いています。
+#
+# - `cv`: スパイク列のCVを求める。
+# - `count_spikes`: 時間窓ごとのスパイク数を数える。
+# - `fano`: スパイク数のFano因子を求める。
 
 # %% [markdown]
 # 規則的なスパイク列と、2つの方法で作ったランダムなスパイク列を並べます。
