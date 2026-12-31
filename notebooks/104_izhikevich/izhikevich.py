@@ -51,6 +51,16 @@
 # | CH | Chattering、チャタリング | バーストを繰り返す | 大脳皮質の興奮性ニューロン |
 # | FS | Fast Spiking、高速発火 | 始めの数発で一定の間隔になり、速く発火し続ける | 大脳皮質の抑制性ニューロン（inhibitory neuron） |
 # | TC | Thalamo-Cortical、視床皮質 | 過分極から解放された直後にバーストする | 視床（thalamus）から大脳皮質へ信号を送るニューロン |
+#
+# 発火パターンは、この5つだけではありません。大脳皮質の抑制性ニューロンだけでも、次のようなパターンが知られています。
+#
+# - **LTS**（Low-Threshold Spiking、低しきい値発火）: 弱い電流でも発火し、順応する。
+# - **遅延発火**（delayed firing）: 電流を流してから、しばらく遅れて発火し始める。
+# - **スタッタリング**（stuttering）: 速い発火のかたまりと休みを、不規則に繰り返す。
+#
+# 分類の数は決まっていません。注目する性質や、分ける細かさによって変わるためです。
+# また、同じニューロンでも、膜電位のわずかな違いで発火パターンが変わることがあります。
+# 詳しい一覧は、参考文献のPetilla Interneuron Nomenclature Group（2008）と、Izhikevich（2004）にあります。
 
 # %% [markdown]
 # ## 2. 直感的な説明
@@ -449,7 +459,11 @@ assert len(rebound["TC"]) >= 3 and rebound["TC"].min() > 300
 #
 # ### 参考文献
 #
+# - Connors and Gutnick, "Intrinsic firing patterns of diverse neocortical neurons", *Trends in Neurosciences*, 13(3), 1990
 # - Izhikevich, "Simple model of spiking neurons", *IEEE Transactions on Neural Networks*, 14(6), 2003
 # - Izhikevich, "Which model to use for cortical spiking neurons?", *IEEE Transactions on Neural Networks*, 15(5), 2004
+# - Steriade, "Neocortical cell classes are flexible entities", *Nature Reviews Neuroscience*, 5(2), 2004
+# - Petilla Interneuron Nomenclature Group, "Petilla terminology: nomenclature of features of GABAergic interneurons
+#   of the cerebral cortex", *Nature Reviews Neuroscience*, 9(7), 2008
 # - Izhikevich, *Dynamical Systems in Neuroscience*, MIT Press, 2007
 # - Gerstner et al., *Neuronal Dynamics*, [Chapter 6](https://neuronaldynamics.epfl.ch/online/Ch6.html)
