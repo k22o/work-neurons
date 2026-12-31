@@ -76,6 +76,26 @@
 #
 # この規則なら、同じ発火率の入力の中からも、受け取る側の発火を引き起こした入力を選べると予想できます。
 # 5.1節でHebb則とOja則を、5.2節と5.3節でSTDPを調べます。
+#
+# ### 実際の脳との関係
+#
+# Hebb則とSTDPには、対応する現象が実験で見つかっています。
+#
+# - **Hebb則**: 1973年に、ウサギの海馬（hippocampus）で、短い時間に繰り返し刺激すると、信号が伝わりやすい状態が長く続くことが報告された。長期増強の代表的な研究である。
+# - **STDP**: 1997年に大脳皮質（cerebral cortex）、1998年に海馬のニューロンで、発火の前後関係によって変化の向きが変わることが報告された。
+# - **Oja則**: 数学的に考えられた式で、実験から得たものではない。ただし、活動に応じてシナプスの強さ全体を調整する働きは、実際のニューロンにもある。
+#
+# 両側の活動が重なったことを検出する分子も知られています。代表例は、NMDA（N-Methyl-D-Aspartate、N-メチル-D-アスパラギン酸）受容体です。
+# この受容体のチャネルは、送る側から伝達物質が届き、かつ受け取る側の膜電位が上がっているときによく開きます。
+# このとき流れ込むカルシウムが、重みの変化を引き起こします。
+#
+# ただし、この回の式は、実際の仕組みを大きく単純化しています。
+#
+# - 重みの変化は時刻の差だけでは決まらず、発火率、膜電位、シナプスの位置などにも左右される。
+# - STDPの形はシナプスによって異なり、増減の向きが逆になるものもある。
+# - 海馬では、数秒離れた活動の間でも重みが変わる現象が見つかっている。数十 ms の範囲で働くSTDPでは、これを説明できない。
+#
+# この回で分かるのは、この学習則があれば何を学習できるかです。脳が実際にこの方法で学習していることの証明ではありません。
 
 # %% [markdown]
 # ## 3. 数式の導出
@@ -219,8 +239,7 @@ plt.show()
 # %% [markdown]
 # 青が長期増強、オレンジが長期抑圧です。時刻の差が小さいほど、変化は大きくなります。
 #
-# BiとPooは1998年に、ラットの海馬（hippocampus）の培養したニューロンで、スパイクの前後関係によって変化の向きが入れ替わることを示しました。
-# ただし、実際のSTDPの形はシナプスによって異なり、増減の向きが逆になるものも報告されています。
+# BiとPooは1998年に、ラットの海馬の培養したニューロンで、スパイクの前後関係によって変化の向きが入れ替わることを示しました。
 
 # %% [markdown]
 # ## 5. パラメータを変える実験
@@ -456,11 +475,18 @@ assert count[-50:].mean() < count[:10].mean() / 2
 # ### 参考文献
 #
 # - Hebb, *The Organization of Behavior*, Wiley, 1949
+# - Bliss and Lømo, "Long-lasting potentiation of synaptic transmission in the dentate area of the anaesthetized rabbit
+#   following stimulation of the perforant path", *The Journal of Physiology*, 232(2), 1973
 # - Oja, "Simplified neuron model as a principal component analyzer", *Journal of Mathematical Biology*, 15(3), 1982
 # - Markram, Lübke, Frotscher and Sakmann, "Regulation of synaptic efficacy by coincidence of postsynaptic APs and EPSPs",
 #   *Science*, 275(5297), 1997
 # - Bi and Poo, "Synaptic modifications in cultured hippocampal neurons: dependence on spike timing, synaptic strength,
 #   and postsynaptic cell type", *Journal of Neuroscience*, 18(24), 1998
+# - Turrigiano, Leslie, Desai, Rutherford and Nelson, "Activity-dependent scaling of quantal amplitude in neocortical neurons",
+#   *Nature*, 391(6670), 1998
 # - Song, Miller and Abbott, "Competitive Hebbian learning through spike-timing-dependent synaptic plasticity",
 #   *Nature Neuroscience*, 3(9), 2000
+# - Malenka and Bear, "LTP and LTD: an embarrassment of riches", *Neuron*, 44(1), 2004
 # - Feldman, "The spike-timing dependence of plasticity", *Neuron*, 75(4), 2012
+# - Bittner, Milstein, Grienberger, Romani and Magee, "Behavioral time scale synaptic plasticity underlies CA1 place fields",
+#   *Science*, 357(6355), 2017
