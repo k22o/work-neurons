@@ -42,6 +42,21 @@
 # | リミットサイクル | limit cycle | 周りの軌道が引き寄せられる、閉じた軌道。繰り返しの発火に対応する |
 # | 分岐 | bifurcation | パラメータを少し変えたときに、固定点の安定性や個数などが質的に変わること |
 # | ホップ分岐 | Hopf bifurcation | 固定点の安定性が変わり、その周りに振動が現れる分岐 |
+#
+# **興奮性の分類**
+#
+# 一定の電流を強めたときの、発火の始まり方による分類です。
+# Hodgkinが1948年に、カニの神経の軸索（axon）を使った実験から提案しました。実際のニューロンにも、それぞれの例があります。
+#
+# | 用語 | 英語 | 発火の始まり方 | 実際のニューロンの例 |
+# | --- | --- | --- | --- |
+# | クラス1の興奮性 | class 1 excitability | 発火率が、ほぼ0から連続的に増える | 海馬（hippocampus）の錐体細胞（pyramidal cell） |
+# | クラス2の興奮性 | class 2 excitability | 発火率が、0から急に跳ぶ | ヤリイカの巨大軸索、大脳皮質（cerebral cortex）の速く発火する抑制性ニューロン（inhibitory neuron） |
+# | クラス3の興奮性 | class 3 excitability | 電流を流し続けても、始めに1回程度しか発火しない | 脊髄（spinal cord）の一部のニューロン |
+#
+# この分類は、細胞の種類だけでは決まりません。同じニューロンでも、置かれた条件によってクラスが変わることがあります。
+# たとえば海馬の錐体細胞は、生体内に近い条件ではクラス2になるという報告があります。
+# この回では、クラス1とクラス2の違いを5.3節で調べます。
 
 # %% [markdown]
 # ## 2. 直感的な説明
@@ -369,10 +384,10 @@ assert swing[0] < 0.1 and swing[1] > 3
 #
 # ### 5.3 発火の始まり方は、2つに分かれる
 #
-# 02では、発火が始まるときの発火率に、2つの型があることを見ました。
+# 02では、発火の始まり方に、クラス1とクラス2の2つの型があることを見ました。
 #
-# - **クラス1の興奮性**（class 1 excitability）: いくらでも低い発火率で発火できる。01のLIF（Leaky Integrate-and-Fire、漏れ積分発火）モデルが当てはまる。
-# - **クラス2の興奮性**（class 2 excitability）: 発火率が0から急に跳ぶ。Hodgkin-Huxleyモデルが当てはまる。
+# - **クラス1の興奮性**: いくらでも低い発火率で発火できる。01のLIF（Leaky Integrate-and-Fire、漏れ積分発火）モデルが当てはまる。
+# - **クラス2の興奮性**: 発火率が0から急に跳ぶ。Hodgkin-Huxleyモデルが当てはまる。
 #
 # この違いは、固定点がどのように安定でなくなるかで説明できます。
 # 比較のため、$w$ のヌルクラインを直線からS字形の曲線に変えたモデルを用意します。
@@ -498,11 +513,19 @@ assert onset_rate["S-shaped: class 1"] < onset_rate["Linear: class 2"] / 3
 #
 # ### 参考文献
 #
+# - Hodgkin, "The local electric changes associated with repetitive action in a non-medullated axon",
+#   *The Journal of Physiology*, 107(2), 1948
 # - FitzHugh, "Impulses and physiological states in theoretical models of nerve membrane",
 #   *Biophysical Journal*, 1(6), 1961
 # - Nagumo, Arimoto and Yoshizawa, "An active pulse transmission line simulating nerve axon",
 #   *Proceedings of the IRE*, 50(10), 1962
 # - Rinzel and Ermentrout, "Analysis of neural excitability and oscillations",
 #   in Koch and Segev (eds.), *Methods in Neuronal Modeling*, 2nd ed., MIT Press, 1998
+# - Tateno, Harsch and Robinson, "Threshold firing frequency-current relationships of neurons in rat somatosensory cortex:
+#   type 1 and type 2 dynamics", *Journal of Neurophysiology*, 92(4), 2004
+# - Prescott, De Koninck and Sejnowski, "Biophysical basis for three distinct dynamical mechanisms of action potential
+#   initiation", *PLoS Computational Biology*, 4(10), 2008
+# - Prescott, Ratté, De Koninck and Sejnowski, "Pyramidal neurons switch from integrators in vitro to resonators
+#   under in vivo-like conditions", *Journal of Neurophysiology*, 100(6), 2008
 # - Gerstner et al., *Neuronal Dynamics*, [Chapter 4](https://neuronaldynamics.epfl.ch/online/Ch4.html)
 # - Izhikevich, *Dynamical Systems in Neuroscience*, MIT Press, 2007
