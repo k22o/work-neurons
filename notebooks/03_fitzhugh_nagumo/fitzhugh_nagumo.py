@@ -204,7 +204,7 @@ assert np.abs(spike_times(v, dt) - spike_times(reference, dt)).max() < 0.2
 
 # %% [markdown]
 # 入力がない場合（$I = 0$）の相平面を描きます。
-# 灰色の矢印は各場所で進む向きを、青い線は3つの状態から始めた軌道を表します。
+# 灰色の矢印は、各場所で状態が進む向きを表します。
 
 
 # %%
@@ -227,11 +227,6 @@ def draw_phase_plane(ax, current):
 
 fig, ax = plt.subplots(figsize=(6, 4.2), layout="constrained")
 draw_phase_plane(ax, 0.0)
-for start in [(-2.0, 1.5), (0.5, -0.8), (2.0, 2.0)]:
-    v, w = simulate(fhn, 0.0, start, 100)
-    ax.plot(v, w, color=BLUE, lw=1.3)
-    ax.plot(*start, ".", color=BLUE, ms=9)
-    assert np.hypot(v[-1] - rest[0], w[-1] - rest[1]) < 0.01
 ax.set_ylabel("w")
 ax.legend(loc="upper left")
 plt.show()
@@ -239,10 +234,10 @@ plt.show()
 print(f"固定点: v = {rest[0]:.2f}、w = {rest[1]:.2f}")
 
 # %% [markdown]
-# 黒い点が固定点です。どこから始めても、最後は固定点に落ち着きます。これが静止状態です。
+# 黒い点が固定点で、静止状態に当たります。
 #
-# ただし、落ち着くまでの道のりは同じではありません。
-# 右下から始めた軌道は、すぐには固定点に向かわず、右側を大きく回ってから戻ります。この遠回りがスパイクです。
+# 矢印は、ほとんどの場所でほぼ真横を向いています。$v$ が $w$ よりずっと速く変わるためです。
+# 向きは、N字形の曲線を境に入れ替わります。曲線より下では右へ、上では左へ進みます。
 
 # %% [markdown]
 # ## 5. パラメータを変える実験
