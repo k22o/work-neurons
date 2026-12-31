@@ -7,3 +7,15 @@ def cv(spikes):
     """スパイク列のCV（ISIの標準偏差 / 平均）を求める。"""
     isi = np.diff(spikes)
     return isi.std() / isi.mean()
+
+
+def count_spikes(spikes, window, duration):
+    """記録を長さ window の時間窓に区切り、窓ごとのスパイク数を返す。"""
+    n_windows = int(duration / window)
+    edges = np.arange(n_windows + 1) * window
+    return np.histogram(spikes, bins=edges)[0]
+
+
+def fano(counts):
+    """スパイク数のFano因子（分散 / 平均）を求める。"""
+    return counts.var(ddof=1) / counts.mean()
