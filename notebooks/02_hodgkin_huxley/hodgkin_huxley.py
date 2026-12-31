@@ -216,6 +216,7 @@ import numpy as np
 from scipy.integrate import solve_ivp
 
 from neurons.plotting import BLUE, GRAY, INK, ORANGE, apply_style
+from neurons.spikes import spike_times
 
 apply_style()
 
@@ -383,12 +384,6 @@ print(f"最大 {v.max():.1f} mV、最小 {v.min():.1f} mV、半値幅 {half_widt
 
 
 # %%
-def spike_times(v, dt):
-    """膜電位が 0 mV を下から横切る時刻 [ms] を、前後の点を直線で結んで求める。"""
-    k = np.flatnonzero((v[:-1] < 0) & (v[1:] >= 0))
-    return (k - v[k] / (v[k + 1] - v[k])) * dt
-
-
 # SciPyの solve_ivp で高精度に求めた発火時刻と比べる
 amp, duration = 10.0, 50
 t = np.arange(round(duration / dt) + 1) * dt

@@ -3,6 +3,12 @@
 import numpy as np
 
 
+def spike_times(v, dt):
+    """膜電位が 0 を下から横切る時刻を、前後の点を直線で結んで求める。"""
+    k = np.flatnonzero((v[:-1] < 0) & (v[1:] >= 0))
+    return (k - v[k] / (v[k + 1] - v[k])) * dt
+
+
 def cv(spikes):
     """スパイク列のCV（ISIの標準偏差 / 平均）を求める。"""
     isi = np.diff(spikes)
