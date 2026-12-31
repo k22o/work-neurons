@@ -167,7 +167,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from neurons.lif import LIFParams
-from neurons.plotting import BLUE, GRAY, INK, ORANGE, apply_style
+from neurons.plotting import BLUE, GRAY, ORANGE, apply_style
 
 apply_style()
 
@@ -253,7 +253,6 @@ plt.show()
 cov = np.array([[1.0, 0.6], [0.6, 0.7]])
 inputs = rng.multivariate_normal([0, 0], cov, 1500)
 principal = np.linalg.eigh(cov)[1][:, -1]
-principal *= np.sign(principal[0])
 
 eta = 0.01
 paths = {"Hebb": [np.array([0.2, -0.4])], "Oja": [np.array([0.2, -0.4])]}
@@ -265,22 +264,12 @@ for x in inputs:
         path.append(w + eta * y * (x - decay))
 paths = {name: np.array(path) for name, path in paths.items()}
 
-fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), layout="constrained")
-axes[0].plot(*inputs.T, ".", color="#c2c2c2", ms=3)
-axes[0].axline((0, 0), principal, color=INK, lw=1, ls="--", label="First PC")
-axes[0].plot(*paths["Oja"].T, color=BLUE, label="Oja")
-axes[0].plot(*paths["Oja"][-1], "o", color=BLUE)
-axes[0].set_aspect("equal")
-axes[0].set_xlim(-2.5, 2.5)
-axes[0].set_ylim(-2, 2)
-axes[0].set_xlabel("Input 1, weight 1")
-axes[0].set_ylabel("Input 2, weight 2")
-axes[0].legend(fontsize=9, loc="lower right")
+fig, ax = plt.subplots(figsize=(5.5, 3.5), layout="constrained")
 for name, color in [("Hebb", ORANGE), ("Oja", BLUE)]:
-    axes[1].semilogy(np.linalg.norm(paths[name], axis=1), color=color, label=name)
-axes[1].set_xlabel("Number of inputs")
-axes[1].set_ylabel("Length of weight vector")
-axes[1].legend()
+    ax.semilogy(np.linalg.norm(paths[name], axis=1), color=color, label=name)
+ax.set_xlabel("Number of inputs")
+ax.set_ylabel("Length of weight vector")
+ax.legend()
 plt.show()
 
 w_oja = paths["Oja"][-1]
@@ -291,8 +280,8 @@ assert abs(np.linalg.norm(w_oja) - 1) < 0.1 and cosine > 0.98
 assert np.linalg.norm(paths["Hebb"][-1]) > 1e4
 
 # %% [markdown]
-# 左の図の灰色の点は入力、青い線はOja則の重みの変化です。重みは、破線で示した第1主成分の向きに落ち着きます。
-# 右の図では、Hebb則の重みが増え続けるのに対し、Oja則の重みの長さは1の近くにとどまります。
+# Hebb則の重みが増え続けるのに対し、Oja則の重みの長さは1の近くにとどまります。
+# Oja則の重みの向きは、第1主成分とほぼ平行になりました。角度の余弦（cosine）が1に近いことから分かります。
 #
 # 正解を与えなくても、一緒に変動する入力の組み合わせを見つけられることが分かります。
 # ただし、入力の順番を入れ替えても、平均の変化 $\eta C \mathbf{w}$ は変わりません。どちらの入力が先に来たかは、学習に影響しません。
