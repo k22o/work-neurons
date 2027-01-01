@@ -166,7 +166,7 @@ from dataclasses import dataclass
 import matplotlib.pyplot as plt
 import numpy as np
 
-from neurons.plotting import BLUE, GRAY, ORANGE, apply_style
+from neurons.plotting import BLUE, ORANGE, apply_style
 
 apply_style()
 
@@ -272,11 +272,10 @@ plt.show()
 
 # %%
 def simulate(neuron, arrivals, site, v_th=np.inf):
-    """シナプス入力を与え、電位、発火の回数、シナプスが運ぶ電荷を求める。
+    """シナプス入力を与え、電位と発火の回数を求める。
 
     arrivals は、区画に届く入力の数を表す（時刻、条件、区画）の配列。
-    返すのは、細胞体の電位、区画 site の電位（site は条件ごとの番号）、発火の回数、
-    シナプスから流れ込んだ電荷の合計 [pC]。
+    返すのは、細胞体の電位、区画 site の電位（site は条件ごとの番号）、発火の回数。
     """
     conductance = neuron.conductance_matrix()
     capacitance = C_M * neuron.area / DT
@@ -289,14 +288,11 @@ def simulate(neuron, arrivals, site, v_th=np.inf):
     g = np.zeros_like(v)
     refractory = np.zeros(n_conditions, dtype=int)  # 不応期の残りのステップ数
     count = np.zeros(n_conditions, dtype=int)
-    charge = np.zeros(n_conditions)
     v_soma, v_site = np.empty((2, n_steps, n_conditions))
     for k, arrival in enumerate(arrivals):
         g = g * np.exp(-DT / TAU_SYN) + G_SYN * arrival
         # step は対称なので、各条件の行に右から掛けてよい
-        current = g * (E_SYN - v)
-        v = (capacitance * v + leak_current + current) @ step
-        charge += current.sum(axis=1) * DT / 1000
+        v = (capacitance * v + leak_current + g * (E_SYN - v)) @ step
         v[refractory > 0, 0] = E_L
         refractory -= 1
         fired = v[:, 0] >= v_th
@@ -304,7 +300,7 @@ def simulate(neuron, arrivals, site, v_th=np.inf):
         refractory[fired] = round(T_REF / DT)
         count += fired
         v_soma[k], v_site[k] = v[:, 0], v[rows, site]
-    return v_soma, v_site, count, charge
+    return v_soma, v_site, count
 
 
 def pulse(neuron, counts, duration=100.0):
@@ -325,7 +321,7 @@ def pulse(neuron, counts, duration=100.0):
 neuron = Neuron()
 sites = np.array([2, 20, 38])
 one_each = np.eye(neuron.n + 1)
-v_soma, v_site, _, _ = simulate(neuron, pulse(neuron, one_each[sites]), sites)
+v_soma, v_site, _ = simulate(neuron, pulse(neuron, one_each[sites]), sites)
 time = (np.arange(len(v_soma)) + 1) * DT
 
 fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.4), layout="constrained")
@@ -366,7 +362,7 @@ all_sites = np.arange(1, neuron.n + 1)
 peaks = {}
 for d, alpha in zip(diameters, shades):
     neuron_d = Neuron(diameter=d)
-    v_soma, _, _, _ = simulate(neuron_d, pulse(neuron_d, one_each[1:]), all_sites)
+    v_soma, _, _ = simulate(neuron_d, pulse(neuron_d, one_each[1:]), all_sites)
     peaks[d] = v_soma.max(axis=0) - E_L
     ax.plot(neuron_d.x[1:], peaks[d], color=BLUE, alpha=alpha, label=f"{d:.0f} µm")
     print(
@@ -389,10 +385,10 @@ assert peaks[1.0][-1] < 0.8 * min(peaks[2.0][-1], peaks[4.0][-1])
 #
 # 太い樹状突起ほど、入力の位置による差が小さくなります。
 #
-# ### 5.3 入力を1か所に集めるか、広く分けるか
+# ### 5.3 発火への影響
 #
-# 中央の区画に集めた場合と、その前後 200 µm の範囲の区画に均等に分けた場合を比べます。
-# 同時に届く入力の数を増やし、細胞体の電位の最大値を求めます。発火はさせません。
+# 最後に、入力が不規則に届き続ける場合の発火率を求めます。入力は、1秒あたり平均1500個のポアソン過程（Poisson process）とします。
+# 10 Hz で発火するニューロン150個から届く場合に相当します。入力の数は、すべての条件で同じです。
 
 # %%
 half_width = 10  # 分ける範囲。中心の前後の区画の数
@@ -404,48 +400,6 @@ def spread_over(center):
     return near / near.sum()
 
 
-center = 20
-numbers = np.arange(0, 61, 5)
-clustered = numbers[:, None] * one_each[center]
-spread = numbers[:, None] * spread_over(center)  # 1区画あたりの平均の数を与える
-site = np.full(len(numbers), center)
-
-fig, ax = plt.subplots(figsize=(5.4, 3.6), layout="constrained")
-v_soma, _, _, charge_single = simulate(
-    neuron, pulse(neuron, one_each[[center]]), site[:1]
-)
-single = v_soma.max() - E_L
-ax.plot(numbers, numbers * single, color=GRAY, lw=1, ls="--", label="Linear sum")
-print(f"入力1個: 電荷 {charge_single[0]:.3f} pC")
-per_input = {}
-for name, counts, color in [("Spread", spread, BLUE), ("Clustered", clustered, ORANGE)]:
-    v_soma, _, _, charge = simulate(neuron, pulse(neuron, counts), site)
-    peak = v_soma.max(axis=0) - E_L
-    per_input[name] = charge[8] / numbers[8]
-    ax.plot(numbers, peak, "o-", color=color, ms=4, label=name)
-    print(
-        f"{name}、入力{numbers[8]}個: 1個あたりの電荷 {per_input[name]:.3f} pC、"
-        f"細胞体の最大 {peak[8]:.1f} mV（単純な和は {numbers[8] * single:.1f} mV）"
-    )
-assert per_input["Clustered"] < per_input["Spread"] < charge_single[0]
-ax.set_xlabel("Number of simultaneous inputs")
-ax.set_ylabel("Peak at soma (mV)")
-ax.legend(fontsize=9)
-plt.show()
-
-# %% [markdown]
-# 灰色の破線は、入力1つの反応を、数だけ足した値です。
-#
-# どちらの場合も、反応は単純な和より小さくなります。入力を1か所に集めた場合は、その差が大きくなります。
-# 集めた場所の電位が反転電位に近づき、飽和が強く起こるためです。
-# 1個の入力が運ぶ電荷は、1個だけ届くと 0.161 pC ですが、40個を分けると 0.099 pC、集めると 0.088 pC に減ります。
-#
-# ### 5.4 発火への影響
-#
-# 最後に、入力が不規則に届き続ける場合の発火率を求めます。入力は、1秒あたり平均1500個のポアソン過程（Poisson process）とします。
-# 10 Hz で発火するニューロン150個から届く場合に相当します。入力の数は、すべての条件で同じです。
-
-# %%
 rng = np.random.default_rng(0)
 duration = 5000.0  # [ms]
 input_rate = 1.5  # [1/ms]
@@ -457,7 +411,7 @@ at_one_site = total[:, None, None] * one_each[positions]
 fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.6), sharey=True, layout="constrained")
 rates = {}
 for d, alpha in zip(diameters, shades):
-    _, _, count, _ = simulate(Neuron(diameter=d), at_one_site, positions, V_TH)
+    _, _, count = simulate(Neuron(diameter=d), at_one_site, positions, V_TH)
     rates[d] = count / duration * 1000
     axes[0].plot(
         neuron.x[positions],
@@ -474,7 +428,7 @@ for d, alpha in zip(diameters, shades):
 inside = (positions >= half_width) & (positions <= neuron.n - half_width)
 centers = positions[inside]
 distributed = np.stack([rng.multinomial(total, spread_over(c)) for c in centers], 1)
-_, _, count, _ = simulate(neuron, distributed, centers, V_TH)
+_, _, count = simulate(neuron, distributed, centers, V_TH)
 spread_rates = count / duration * 1000
 print(f"分散、直径 2 µm: {np.round(spread_rates).astype(int)} Hz")
 
@@ -505,7 +459,7 @@ plt.show()
 # - **位置**: 同じ入力でも、細胞体から遠いほど発火率が低い。直径 2 µm では、30 µm の位置で 64 Hz だが、約 500 µm より遠いと発火しない。
 # - **太さ**: 細い樹状突起では、少し離れただけで発火しなくなる。太い樹状突起では、近い入力による発火率は低いが、先端に近い入力でも発火する。
 #   細い樹状突起や先端の近くでは、入力が続くとその場所の電位が大きく上がる。発火しなくなるのは、減衰に加えて、飽和によって電流が減るためである。
-# - **集め方**: 中心の位置が同じなら、分けたほうが発火率が高い。350 µm では、14 Hz から 22 Hz に増える。分けると、5.3節で見た飽和が弱くなるためである。
+# - **集め方**: 中心の位置が同じなら、分けたほうが発火率が高い。350 µm では、14 Hz から 22 Hz に増える。分けると、2節で述べた飽和が弱くなるためである。
 #
 # ただし、この結果は、樹状突起が電流を受け身（passive）で伝えるだけのモデルのものです。
 # 実際の樹状突起には、電位に応じて開くイオンチャネル（ion channel）があり、結果が変わることがあります。
