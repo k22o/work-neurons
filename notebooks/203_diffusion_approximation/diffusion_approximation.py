@@ -368,9 +368,14 @@ plt.show()
 # %% [markdown]
 # ## 5. パラメータを変える実験
 #
-# ### 5.1 元の入力、白色雑音、理論値は一致するか
+# ### 5.1 元の入力と、拡散近似の式は一致するか
 #
-# $\sigma$ を 3 mV にそろえ、平均駆動（$\mu$ = −45 mV）とゆらぎ駆動（$\mu$ = −55 mV）で、膜電位の分布を比べます。
+# $\sigma$ を 3 mV にそろえ、平均駆動（$\mu$ = −45 mV）とゆらぎ駆動（$\mu$ = −55 mV）で、次の2つを比べます。
+#
+# - **元の入力**: 3.1節のように、スパイクを1つずつ届けたシミュレーションで測った値。図の青い棒。
+# - **理論値**: 入力を白色雑音に置き換えて導いた、3.4節の式の値。図の黒い線。
+#
+# 図では膜電位の分布を比べます。どちらも不応期を除き、全体の面積が1になるようにそろえました。発火率とCVは、図の下に表示します。
 
 # %%
 conditions = {"Mean-driven": -45.0, "Fluctuation-driven": -55.0}
@@ -388,16 +393,6 @@ for ax, (name, mu) in zip(axes, conditions.items()):
         color="#84b9f3",
         label="Spike input",
     )
-    v = white_result[4][~np.isnan(white_result[4])]
-    density = np.histogram(v, bins=edges, density=True)[0]
-    ax.plot(
-        (edges[:-1] + edges[1:]) / 2,
-        density,
-        "o",
-        color=ORANGE,
-        ms=4,
-        label="White noise",
-    )
     ax.plot(
         v_line, theory_density(v_line, mu, sigma), color=INK, lw=1.5, label="Theory"
     )
@@ -408,11 +403,13 @@ for ax, (name, mu) in zip(axes, conditions.items()):
 
     expected = 1000 * theory_rate(mu, sigma), theory_cv(mu, sigma)
     print(f"μ = {mu:.0f} mV、理論値: 発火率 {expected[0]:.1f} Hz、CV {expected[1]:.2f}")
+    # 白色雑音のシミュレーションは、式の検算だけに使う
     for label, result in [("元の入力", spike_result), ("白色雑音", white_result)]:
         times, ids, elapsed = result[:3]
         isi = intervals(times, ids)
         rate, c_v = 1000 * len(times) / elapsed.sum(), isi.std() / isi.mean()
-        print(f"  {label}: 発火率 {rate:.1f} Hz、CV {c_v:.2f}")
+        if label == "元の入力":
+            print(f"  {label}: 発火率 {rate:.1f} Hz、CV {c_v:.2f}")
         assert abs(rate / expected[0] - 1) < 0.06
         assert abs(c_v - expected[1]) < 0.03
 axes[0].set_ylabel("Probability density (1/mV)")
@@ -420,7 +417,7 @@ axes[0].legend(fontsize=9, loc="upper left")
 plt.show()
 
 # %% [markdown]
-# 分布、発火率、CVのどれも、元の入力、白色雑音、理論値でほぼ一致します。
+# 分布、発火率、CVのどれも、元の入力と理論値でほぼ一致します。
 # 1ミリ秒に約20回届くスパイクを、2つの数にまとめても、結果はほとんど変わりません。
 #
 # 分布の形は、発火の起こり方を表します。
@@ -435,13 +432,15 @@ plt.show()
 #
 # ### 5.2 平均と変動は、発火率とCVをどう決めるか
 #
-# 白色雑音のモデルで、$\mu$ と $\sigma$ を変えます。点はシミュレーション、線は理論値です。
+# $\mu$ と $\sigma$ を変え、3.4節の式で発火率とCVを求めます。
 # 元の入力が3.1節のどの $R_e$、$R_i$ であっても、$J$ が小さければ、結果はこの2つの数で決まります。
 
 # %%
 mus = np.arange(-65, -34.9, 2.5)
 sigmas = [1.0, 3.0, 5.0]
 colors = [GRAY, BLUE, ORANGE]
+
+# 3.4節の式が、白色雑音のシミュレーションと合うことを確かめる。
 # 膜電位は使わないので、every を大きくして記録を省く
 n = 40
 duration = 6000.0
@@ -465,8 +464,6 @@ assert np.nanmax(np.abs(cvs - expected_cvs)) < 0.05
 fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.6), sharex=True, layout="constrained")
 mu_line = np.linspace(-65, -35, 41)
 for s, color in zip(sigmas, colors):
-    chosen = sigma_grid == s
-    axes[0].plot(mus, rates[chosen], "o", color=color, ms=5)
     axes[0].plot(
         mu_line,
         [1000 * theory_rate(m, s) for m in mu_line],
@@ -474,7 +471,6 @@ for s, color in zip(sigmas, colors):
         lw=1.5,
         label=f"σ = {s:.0f} mV",
     )
-    axes[1].plot(mus, cvs[chosen], "o", color=color, ms=5)
     axes[1].plot(mu_line, [theory_cv(m, s) for m in mu_line], color=color, lw=1.5)
 for ax in axes:
     ax.axvline(p.v_th, color=GRAY, lw=1, ls="--")
@@ -490,7 +486,7 @@ for m in (-55.0, -45.0):
     print(f"μ = {m:.0f} mV の発火率（σ = 1、3、5 mV）: {values} Hz")
 
 # %% [markdown]
-# 縦の破線はしきい値です。発火が少ない条件ではCVを正しく測れないので、CVの点は、発火率が 10 Hz を超えた条件だけに描きました。
+# 縦の破線はしきい値です。
 #
 # **発火率**は、$\mu$ と $\sigma$ のどちらを上げても増えます。ただし、変動の影響の大きさは、$\mu$ によって違います。
 #
@@ -543,7 +539,8 @@ assert matched[5.0] > matched[1.0] + 0.3
 # ### 5.3 拡散近似はどこで合わなくなるか
 #
 # $\mu$ と $\sigma$ を保ったまま、シナプス強度 $J$ を大きくします。同じ分散を、少数の大きな跳びで作ることになります。
-# 理論値は $J$ によらないので、元の入力の発火率との比が1から離れるほど、近似が合っていません。
+# 図の縦軸は、元の入力のシミュレーションで測った発火率を、3.4節の式で求めた発火率（理論値）で割った比です。
+# 理論値は $J$ によらないので、比が1から離れるほど、近似が合っていません。
 
 # %%
 fig, ax = plt.subplots(figsize=(6, 3.6), layout="constrained")

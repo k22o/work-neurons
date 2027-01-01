@@ -215,7 +215,7 @@ class Neuron:
 
 
 # %% [markdown]
-# 細胞体か樹状突起に一定の電流を与え、電位の減衰を3.3節の式と比べます。直径は 1、2、4 µm の3通りです。
+# 細胞体か樹状突起に一定の電流を与え、電位の減衰を調べます。直径は 1、2、4 µm の3通りです。
 
 # %%
 diameters = [1.0, 2.0, 4.0]
@@ -231,17 +231,15 @@ for d, alpha in zip(diameters, shades):
     to_soma = resistance[0] / np.diag(resistance)
 
     rho = (SOMA_AREA / R_M) * 4 * R_A * lam / (np.pi * d**2)
+    # 3.3節の式と合うことを確かめる
     theory_from = np.cosh((neuron.length - x) / lam) / np.cosh(neuron.length / lam)
     theory_to = 1 / (np.cosh(x / lam) + rho * np.sinh(x / lam))
     assert np.abs(from_soma - theory_from).max() < 0.005
     assert np.abs(to_soma - theory_to).max() < 0.005
 
-    for ax, color, theory, simulated in [
-        (axes[0], BLUE, theory_from, from_soma),
-        (axes[1], ORANGE, theory_to, to_soma),
-    ]:
-        ax.plot(x, theory, color=color, alpha=alpha, label=f"{d:.0f} µm")
-        ax.plot(x[::5], simulated[::5], "o", color=color, alpha=alpha, ms=5)
+    label = f"{d:.0f} µm"
+    axes[0].plot(x, from_soma, color=BLUE, alpha=alpha, label=label)
+    axes[1].plot(x, to_soma, color=ORANGE, alpha=alpha, label=label)
     print(
         f"直径 {d:.0f} µm: 長さ定数 {lam:.0f} µm、"
         f"先端まで届く割合 {from_soma[-1]:.2f}、先端から届く割合 {to_soma[-1]:.2f}"
@@ -256,7 +254,7 @@ for ax in axes:
 plt.show()
 
 # %% [markdown]
-# 線は3.3節の式、点は区画に分けた計算で、よく一致します。横軸は、左の図では電位を測る位置、右の図では電流を与える位置です。
+# 縦軸は、電流を与えた位置の電位の変化のうち、もう一方に届く割合です。横軸は、左の図では電位を測る位置、右の図では電流を与える位置です。
 #
 # - 突起が細いほど、減衰が大きい。
 # - 同じ2点の間でも、樹状突起から細胞体への減衰のほうが大きい。このモデルでは、細胞体の区画の膜が広く、届いた電流の多くがそこから漏れるためである。

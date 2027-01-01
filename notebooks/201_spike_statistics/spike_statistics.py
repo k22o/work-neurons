@@ -11,7 +11,7 @@
 # 2. 考え方
 # 3. 数式の導出
 # 4. 実装
-# 5. 理論値との比較
+# 5. ISIとスパイク数の分布
 # 6. パラメータを変える実験
 # 7. 演習問題、まとめ、参考文献
 
@@ -235,9 +235,9 @@ plt.show()
 # 以降は、時間を区切らないISIの方法を使います。
 
 # %% [markdown]
-# ## 5. 理論値との比較
+# ## 5. ISIとスパイク数の分布
 #
-# 20 Hz で 1000秒分のスパイク列を作り、ISIとスパイク数の分布を理論式と比べます。
+# 20 Hz のスパイク列を1000秒分作り、ISIとスパイク数がどのように分布するかを調べます。
 # スパイク数は、500 ms の時間窓ごとに数えます。
 
 # %%
@@ -255,33 +255,27 @@ axes[0].hist(
     weights=np.full(len(isi), 1 / (len(isi) * 10)),
     color=BLUE,
     ec="white",
-    label="Simulation",
 )
-x = np.linspace(0, 300, 300)
-axes[0].plot(x, rate / 1000 * np.exp(-rate * x / 1000), color=ORANGE, label="Theory")
 axes[0].set_xlabel("ISI (ms)")
 axes[0].set_ylabel("Probability density (1/ms)")
 axes[0].set_title("ISI distribution")
 
 k = np.arange(counts.max() + 1)
 observed = np.bincount(counts) / len(counts)
-expected = stats.poisson.pmf(k, rate * window / 1000)
-axes[1].bar(k, observed, color=BLUE, label="Simulation")
-axes[1].plot(k, expected, "o-", color=ORANGE, mec="white", label="Theory")
+axes[1].bar(k, observed, color=BLUE)
 axes[1].set_xlabel("Spike count in 500 ms")
 axes[1].set_ylabel("Probability")
 axes[1].set_title("Spike count distribution")
-for ax in axes:
-    ax.legend()
 fig.tight_layout()
 plt.show()
 
-assert np.abs(observed - expected).max() < 0.03
+# 3.1節のポアソン分布と合うことを確かめる
+assert np.abs(observed - stats.poisson.pmf(k, rate * window / 1000)).max() < 0.03
 print(f"ISIの平均: {isi.mean():.1f} ms、標準偏差: {isi.std():.1f} ms")
 print(f"スパイク数の平均: {counts.mean():.2f}、分散: {counts.var(ddof=1):.2f}")
 
 # %% [markdown]
-# どちらの分布も理論式と重なります。
+# 左のISIは3.2節の指数分布、右のスパイク数は3.1節のポアソン分布になります。
 # ISIは平均と標準偏差が、スパイク数は平均と分散がほぼ等しくなり、CVとFano因子が1になる理由を確かめられます。
 #
 # 最も起こりやすいISIは、平均の 50 ms ではなく0の近くです。
@@ -292,7 +286,8 @@ print(f"スパイク数の平均: {counts.mean():.2f}、分散: {counts.var(ddof
 # ### 6.1 不応期は発火を規則的にする
 #
 # 発火率を 50 Hz に保ったまま、不応期を長くします。
-# 右の図では、時間窓の長さも変えてFano因子を測ります。
+# 左の図は、3.3節の式 $C_V = 1 - r\, t_{ref}$ で求めたCVです。
+# 右の図では、作ったスパイク列から、時間窓の長さも変えてFano因子を測ります。破線は、時間窓を十分に長くしたときに近づく値 $C_V^2$ です。
 
 # %%
 rate = 50.0
@@ -307,13 +302,11 @@ for t_ref in (0, 10):
     fano_by_ref[t_ref] = np.array([fano(count_spikes(s, w, duration)) for w in windows])
 
 fig, axes = plt.subplots(1, 2, figsize=(9, 3.4))
-axes[0].plot(t_refs, cv_theory, color=ORANGE, label="Theory")
-axes[0].plot(t_refs, cvs, "o", color=BLUE, ms=7, mec="white", label="Simulation")
+axes[0].plot(t_refs, cv_theory, color=BLUE)
 axes[0].set_ylim(0, 1.1)
 axes[0].set_xlabel("Refractory period (ms)")
 axes[0].set_ylabel("CV")
 axes[0].set_title("CV at 50 Hz")
-axes[0].legend()
 
 for (t_ref, values), color in zip(fano_by_ref.items(), [BLUE, ORANGE]):
     axes[1].semilogx(
@@ -334,15 +327,15 @@ axes[1].legend(loc="center right")
 fig.tight_layout()
 plt.show()
 
-assert np.abs(cvs - cv_theory).max() < 0.03
+assert np.abs(cvs - cv_theory).max() < 0.03  # 式が、作ったスパイク列と合う
 assert abs(fano_by_ref[10][-1] - 0.25) < 0.05
-print(f"不応期 2 ms: CV = {cvs[1]:.2f}（理論値 {cv_theory[1]:.2f}）")
+print(f"不応期 2 ms: CV = {cv_theory[1]:.2f}")
 print(
-    f"不応期 10 ms、時間窓 1000 ms: Fano因子 = {fano_by_ref[10][-1]:.2f}（理論値 0.25）"
+    f"不応期 10 ms、時間窓 1000 ms: Fano因子 = {fano_by_ref[10][-1]:.2f}（CVの2乗は 0.25）"
 )
 
 # %% [markdown]
-# 不応期が長いほど、CVは理論どおり直線的に下がります。
+# 不応期が長いほど、CVは直線的に下がります。
 # ただし、現実的な 2 ms の不応期では、50 Hz でもCVは0.9までしか下がりません。
 # **不応期があっても、発火率が低ければポアソン過程に近い**と言えます。
 #
@@ -380,9 +373,9 @@ for (name, trains), color, var_rate in zip(
     # 各試行の先頭から各時間窓の終わりまでのスパイク数を、試行の間で比べる
     counts = np.array([np.searchsorted(s, windows) for s in trains])
     fanos = np.array([fano(c) for c in counts.T])
+    ax.plot(windows, fanos, "o-", color=color, ms=7, mec="white", label=name)
+    # 3.4節の式と合うことを確かめる
     theory = 1 + windows / 1000 * var_rate / mean_rate
-    ax.plot(windows, theory, color=color, lw=1.5)
-    ax.plot(windows, fanos, "o", color=color, ms=7, mec="white", label=name)
     assert np.abs(fanos / theory - 1).max() < 0.15
 
     mean_cv = np.mean([cv(s) for s in trains])
@@ -392,7 +385,6 @@ for (name, trains), color, var_rate in zip(
 ax.set_ylim(0, 4)
 ax.set_xlabel("Window length (ms)")
 ax.set_ylabel("Fano factor across trials")
-ax.set_title("Dots: simulation, lines: theory")
 ax.legend(loc="upper left")
 fig.tight_layout()
 plt.show()
@@ -401,7 +393,7 @@ plt.show()
 # 表示したCVは、試行ごとに求めて平均した値です。
 #
 # 発火率を固定すると、Fano因子は時間窓によらず1付近です。
-# 発火率が試行ごとに変わると、Fano因子は理論どおり時間窓とともに大きくなります。
+# 発火率が試行ごとに変わると、Fano因子は3.4節の式のとおり時間窓とともに大きくなります。
 # 一方、CVはどちらもほぼ1です。1つの試行の中では、どちらもポアソン過程だからです。
 #
 # **CVとFano因子を組み合わせると、変動の原因を区別する手がかりになります。**

@@ -253,7 +253,8 @@ plt.show()
 #
 # ### 5.1 発火率が一定のとき、何が伝わるか
 #
-# ポアソン過程の入力を2000本ずつ与え、定常状態での放出量を求めます。線は3.2節の式、点はシミュレーションです。
+# ポアソン過程の入力を受けるときの、定常状態での放出量を、3.2節の式で求めます。
+# この式は近似ですが、シミュレーションとの差が小さいことを、コードの`assert`で確かめています。
 
 # %%
 rng = np.random.default_rng(0)
@@ -274,25 +275,26 @@ fig, axes = plt.subplots(1, 3, figsize=(11, 3.4), sharex=True, layout="constrain
 inputs = [poisson_spikes(np.full(settled + 1000, r)) for r in rates]
 for name, synapse in synapses.items():
     color = colors[name]
+    # 3.2節の式が、2000本の入力によるシミュレーションと合うことを確かめる。
     # 1ステップの平均の放出量を、1秒あたりの値に直す
     measured = np.array(
         [simulate(synapse, s)[2][settled:].mean() * 1000 / dt for s in inputs]
     )
+    u, x = synapse.steady_state(rates)
+    total = rates * u * x
+    assert np.abs(measured / total - 1).max() < 0.12
+
     u, x = synapse.steady_state(rate_line)
     axes[0].plot(rate_line, u * x, color=color, label=name)
-    axes[0].plot(rates, measured / rates, "o", color=color, ms=5)
     ax = axes[1] if name == "Depression" else axes[2]
     ax.plot(rate_line, rate_line * u * x, color=color)
-    ax.plot(rates, measured, "o", color=color, ms=5)
     ax.axhline(1000 / synapse.tau_d, color=GRAY, lw=1, ls="--")
     ax.set_title(name)
     ax.set_ylabel("Total release (1/s)")
     ax.set_ylim(0, 1100 / synapse.tau_d)
 
-    u, x = synapse.steady_state(rates)
-    assert np.abs(measured / (rates * u * x) - 1).max() < 0.12
     print(
-        f"{name}: 1秒あたりに伝わる量 20 Hz で {measured[4]:.2f}、100 Hz で {measured[-1]:.2f}"
+        f"{name}: 1秒あたりに伝わる量 20 Hz で {total[4]:.2f}、100 Hz で {total[-1]:.2f}"
     )
 axes[0].set_ylabel("Release per spike ux")
 axes[0].set_ylim(0, None)
