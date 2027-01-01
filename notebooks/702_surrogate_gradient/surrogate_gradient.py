@@ -180,74 +180,40 @@
 # グラフ内の文字は英語にしています。
 
 # %%
+import inspect
+
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
 from torch.nn.functional import cross_entropy
 
-from neurons.digits import encode, load_digit_split
+from neurons.digits import load_digit_split
 from neurons.plotting import BLUE, GRAY, INK, ORANGE, apply_style
+from neurons.snn import (
+    ALPHA,
+    Spike,
+    hidden_spikes,
+    initial_weights,
+    surrogate,
+    to_spikes,
+)
 
 apply_style()
 torch.set_num_threads(1)  # 行列が小さいので、1スレッドで十分に速い
 
-ALPHA = float(np.exp(-1 / 10))  # 1ステップ 1 ms、膜時定数 10 ms
 BATCH = 64
 N_EPOCHS = 10
 
 x_train, x_test, y_train, y_test = load_digit_split()
 
 
-def surrogate(v, beta):
-    """代用の微分。beta が None なら、本当の微分と同じ0を返す。"""
-    if beta is None:
-        return torch.zeros_like(v)
-    return 1 / (1 + beta * (v - 1).abs()) ** 2
-
-
-class Spike(torch.autograd.Function):
-    """発火は階段関数で計算し、勾配の計算には代用の微分を使う。"""
-
-    @staticmethod
-    def forward(ctx, v, beta):
-        ctx.save_for_backward(v)
-        ctx.beta = beta
-        return (v >= 1).float()
-
-    @staticmethod
-    def backward(ctx, grad):
-        (v,) = ctx.saved_tensors
-        return grad * surrogate(v, ctx.beta), None
-
-
-def hidden_spikes(x, w, beta):
-    """入力のスパイク x から、隠れ層の膜電位とスパイクを求める。形は（時刻、画像、ニューロン）。"""
-    drive = x @ w
-    v = z = torch.zeros_like(drive[0])
-    vs, zs = [], []
-    for current in drive:
-        v = ALPHA * v * (1 - z) + current
-        z = Spike.apply(v, beta)
-        vs.append(v)
-        zs.append(z)
-    return torch.stack(vs), torch.stack(zs)
-
-
-def to_spikes(images, rng):
-    """画像を、PyTorchで扱うスパイク列に変える。"""
-    return torch.as_tensor(encode(images, rng), dtype=torch.float32)
-
-
-def initial_weights(n_hidden, rng):
-    """平均0の乱数で、2つの重みを作る。"""
-    w = rng.normal(0, 0.05, (x_train.shape[1], n_hidden))
-    u = rng.normal(0, 0.01, (n_hidden, 10))
-    return [torch.tensor(a, dtype=torch.float32, requires_grad=True) for a in (w, u)]
-
+# 発火と隠れ層の計算。703でも使うので、src/neurons/snn.py に置いている
+print(inspect.getsource(Spike))
+print(inspect.getsource(hidden_spikes))
 
 # 自動微分の勾配が、3.3節の式と一致することを確かめる
 rng = np.random.default_rng(0)
-w, u = initial_weights(100, rng)
+w, u = (a.requires_grad_() for a in initial_weights(100, rng))
 x, y = to_spikes(x_train[:20], rng), torch.as_tensor(y_train[:20])
 v, z = hidden_spikes(x, w, beta=10.0)
 output = z.sum(dim=0) @ u
@@ -315,7 +281,7 @@ def train(n_hidden=100, beta=10.0, penalty=0.0, warmup=4, seed=0):
     penalty は、スパイク1回あたりの損失。warmup エポックの後から加える。
     """
     rng = np.random.default_rng(seed)
-    w, u = initial_weights(n_hidden, rng)
+    w, u = (a.requires_grad_() for a in initial_weights(n_hidden, rng))
     w_start = w.detach().clone()
     optimizer = torch.optim.Adam([w, u], lr=0.005)
     history = [evaluate(w, u, rng)]
@@ -338,7 +304,7 @@ def train(n_hidden=100, beta=10.0, penalty=0.0, warmup=4, seed=0):
 def gradient_size(beta):
     """学習の前の重みで、w の勾配の絶対値の平均を求める。"""
     rng = np.random.default_rng(0)
-    w, u = initial_weights(20, rng)
+    w, u = (a.requires_grad_() for a in initial_weights(20, rng))
     _, z = hidden_spikes(to_spikes(x_train, rng), w, beta)
     cross_entropy(z.sum(dim=0) @ u, torch.as_tensor(y_train)).backward()
     return w.grad.abs().mean().item()
@@ -465,8 +431,10 @@ assert np.all(np.diff(spikes) < 0) and spikes[0] > 10 * spikes[-1]
 # <details>
 # <summary>ヒント</summary>
 #
-# 1. `(1 - 2 * (v - 1).abs()).clamp(min=0)` で計算できます。`train(n_hidden=20)` の結果を、元の関数の場合と比べてください。
-# 2. `initial_weights` の中で、`w` の標準偏差0.05を0.0005に変えます。膜電位がほぼ0のとき、2つの関数の値はいくつになるでしょうか。
+# 1. `surrogate` は `src/neurons/snn.py` にあります。ノートブックでは、次のように置き換えます。
+#    `import neurons.snn` の後に `neurons.snn.surrogate = lambda v, beta: (1 - 2 * (v - 1).abs()).clamp(min=0)` とします。
+#    `train(n_hidden=20)` の結果を、元の関数の場合と比べてください。終わったら、カーネルを再起動すると元に戻ります。
+# 2. `train` の中で、`initial_weights` の次の行に `w.data *= 0.01` を加えます。膜電位がほぼ0のとき、2つの関数の値はいくつになるでしょうか。
 #    3.3節の式で、$\psi$ がすべて0なら、$g_i(t)$ がどうなるかを考えてください。
 # 3. `train(penalty=0.02, warmup=0)` で計算し、`spikes` と `accuracy` の変化をエポックごとに見ます。
 #    すべてのスパイクがなくなると、出力側の重みの勾配はどうなるでしょうか。
