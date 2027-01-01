@@ -25,10 +25,3 @@ def count_spikes(spikes, window, duration):
 def fano(counts):
     """スパイク数のFano因子（分散 / 平均）を求める。"""
     return counts.var(ddof=1) / counts.mean()
-
-
-def intervals(times, ids):
-    """ニューロンごとのISIを求め、1つの配列にまとめて返す。"""
-    order = np.lexsort((times, ids))
-    same_neuron = np.diff(ids[order]) == 0
-    return np.diff(times[order])[same_neuron]

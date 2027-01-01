@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from neurons.spikes import count_spikes, cv, fano, intervals, spike_times
+from neurons.spikes import count_spikes, cv, fano, spike_times
 
 
 def test_cv_of_regular_train_is_zero():
@@ -28,9 +28,3 @@ def test_spike_times_interpolates_upward_crossings():
     # 上向きに0を横切るのは、1と2の間（1/4の位置）と、4と5の間（中央）
     v = np.array([-2.0, -1.0, 3.0, 1.0, -1.0, 1.0])
     assert spike_times(v, 0.1) == pytest.approx([0.125, 0.45])
-
-
-def test_intervals_are_taken_within_each_neuron():
-    times = np.array([1.0, 2.0, 4.0, 7.0])
-    ids = np.array([0, 1, 0, 1])
-    assert intervals(times, ids).tolist() == [3.0, 5.0]

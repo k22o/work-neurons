@@ -180,23 +180,44 @@
 # 単位は ms と mV です。発火率は、計算の中では 1/ms、表示では Hz を使います。グラフ内の文字は英語にしています。
 # LIFモデルのパラメータは101と同じで、静止膜電位とリセット電位は −65 mV、しきい値は −50 mV です。
 #
-# 発火率とCVの式は、`src/neurons/diffusion.py` の `theory_rate` と `theory_cv` で計算します。
+# まず、3.4節の式を計算する関数を用意します。
 # 式の $e^{u^2}$ は大きくなりすぎることがあるので、`erfcx` を使います。$e^{u^2}(1 + \mathrm{erf}(u))$ は `erfcx(-u)` に等しくなります。
-# ここでは、膜電位の分布を求める関数を用意します。
 
 # %%
 import matplotlib.pyplot as plt
 import numpy as np
+from scipy.integrate import quad
 from scipy.optimize import brentq
-from scipy.special import dawsn
+from scipy.special import dawsn, erfcx
 
-from neurons.diffusion import scaled, simulate_white, theory_cv, theory_rate
 from neurons.lif import LIFParams
 from neurons.plotting import BLUE, GRAY, INK, ORANGE, apply_style
-from neurons.spikes import intervals
 
 apply_style()
 p = LIFParams()
+
+
+def scaled(v, mu, sigma):
+    """膜電位 [mV] を、3.4節の y に変換する。"""
+    return (v - mu) / (np.sqrt(2) * sigma)
+
+
+def theory_rate(mu, sigma):
+    """発火率 [1/ms] を求める。"""
+    y_r, y_th = scaled(p.v_reset, mu, sigma), scaled(p.v_th, mu, sigma)
+    integral = quad(lambda u: erfcx(-u), y_r, y_th)[0]
+    return 1 / (p.t_ref + p.tau * np.sqrt(np.pi) * integral)
+
+
+def theory_cv(mu, sigma):
+    """CVを求める。"""
+    y_r, y_th = scaled(p.v_reset, mu, sigma), scaled(p.v_th, mu, sigma)
+
+    def inner(x):
+        return quad(lambda z: np.exp(x**2 - z**2) * erfcx(-z) ** 2, -np.inf, x)[0]
+
+    nu = theory_rate(mu, sigma)
+    return nu * p.tau * np.sqrt(2 * np.pi * quad(inner, y_r, y_th)[0])
 
 
 def theory_density(v, mu, sigma):
@@ -207,13 +228,12 @@ def theory_density(v, mu, sigma):
     integral = np.exp(y_th**2 - y**2) * dawsn(y_th) - np.exp(lower**2 - y**2) * dawsn(
         lower
     )
-    nu = theory_rate(mu, sigma, p)
+    nu = theory_rate(mu, sigma)
     return np.sqrt(2) * nu * p.tau / sigma * integral / (1 - nu * p.t_ref)
 
 
 # %% [markdown]
-# 次に、2つのモデルを計算します。どちらの関数も、独立なニューロンをまとめて計算します。
-# 白色雑音の計算には、`src/neurons/diffusion.py` の `simulate_white` を使います。
+# 次に、2つのモデルを計算する関数を用意します。どちらも、独立なニューロンをまとめて計算します。
 #
 # **元の入力**は、次のスパイクが届くまでの時間を乱数で決め、その間の膜電位の変化を式で求めます。
 # 一定の時間刻み（time step）を使わないので、刻みによる誤差がありません。
@@ -266,6 +286,52 @@ def simulate_spikes(mu, sigma, j, duration, n, rng, every=100):
     )
 
 
+def simulate_white(mu, sigma, duration, n, rng, every=10, dt=0.1):
+    """白色雑音を受けるニューロンを、条件ごとに n 個ずつ、duration [ms] だけ計算する。
+
+    mu と sigma には、条件を並べた配列も渡せる。返す値は simulate_spikes と同じ。
+    不応期と、発火した時刻の膜電位は NaN とする。
+    """
+    mu, sigma = (np.repeat(x, n) for x in np.broadcast_arrays(mu, sigma))
+    decay = np.exp(-dt / p.tau)
+    step_sd = sigma * np.sqrt(1 - decay**2)
+    n_ref = round(p.t_ref / dt)
+    v = np.full(len(mu), p.v_reset)
+    refractory = np.zeros(len(mu), dtype=int)
+    times, ids, t_record, v_record = [], [], [], []
+    for k in range(round(duration / dt)):
+        active = refractory == 0
+        new = mu + (v - mu) * decay + step_sd * rng.standard_normal(len(mu))
+        distance = (p.v_th - v) * np.maximum(p.v_th - new, 0)
+        # new がしきい値以上なら確率は1、そうでなければ途中で届いた確率
+        crossed = rng.random(len(mu)) < np.exp(-2 * distance / step_sd**2)
+        fired = np.flatnonzero(active & crossed)
+        v = np.where(active, new, p.v_reset)
+        refractory[~active] -= 1
+        if len(fired):
+            times.append(np.full(len(fired), (k + 1) * dt))
+            ids.append(fired)
+            v[fired] = p.v_reset
+            refractory[fired] = n_ref
+        if k % every == 0:
+            t_record.append(np.full(len(mu), (k + 1) * dt))
+            v_record.append(np.where(active & ~crossed, v, np.nan))
+    return (
+        np.concatenate(times),
+        np.concatenate(ids),
+        np.full(len(mu), duration),
+        np.array(t_record),
+        np.array(v_record),
+    )
+
+
+def intervals(times, ids):
+    """ニューロンごとのISIを求め、1つの配列にまとめて返す。"""
+    order = np.lexsort((times, ids))
+    same_neuron = np.diff(ids[order]) == 0
+    return np.diff(times[order])[same_neuron]
+
+
 # %% [markdown]
 # ゆらぎ駆動の条件（$\mu$ = −55 mV、$\sigma$ = 3 mV）で、1つのニューロンの膜電位を比べます。シナプス強度は $J$ = 0.3 mV とします。
 
@@ -278,7 +344,7 @@ print(f"届くスパイク: 興奮性 {r_e:.1f} 回/ms、抑制性 {r_i:.1f} 回
 
 traces = {
     "Spike input": simulate_spikes(mu, sigma, j, 400, 1, rng, every=1),
-    "White noise": simulate_white(mu, sigma, 400, 1, rng, p, every=1),
+    "White noise": simulate_white(mu, sigma, 400, 1, rng, every=1),
 }
 fig, axes = plt.subplots(
     2, 1, figsize=(7, 3.8), sharex=True, sharey=True, layout="constrained"
@@ -314,7 +380,7 @@ v_line = np.linspace(-70, p.v_th, 400)
 fig, axes = plt.subplots(1, 2, figsize=(9, 3.4), sharey=True, layout="constrained")
 for ax, (name, mu) in zip(axes, conditions.items()):
     spike_result = simulate_spikes(mu, sigma, j, 4000, 200, rng)
-    white_result = simulate_white(mu, sigma, 4000, 200, rng, p, every=10)
+    white_result = simulate_white(mu, sigma, 4000, 200, rng)
     ax.hist(
         spike_result[4].ravel(),
         bins=edges,
@@ -340,7 +406,7 @@ for ax, (name, mu) in zip(axes, conditions.items()):
     ax.set_xlabel("V (mV)")
     ax.set_xticks(range(-70, -49, 5))
 
-    expected = 1000 * theory_rate(mu, sigma, p), theory_cv(mu, sigma, p)
+    expected = 1000 * theory_rate(mu, sigma), theory_cv(mu, sigma)
     print(f"μ = {mu:.0f} mV、理論値: 発火率 {expected[0]:.1f} Hz、CV {expected[1]:.2f}")
     for label, result in [("元の入力", spike_result), ("白色雑音", white_result)]:
         times, ids, elapsed = result[:3]
@@ -376,10 +442,11 @@ plt.show()
 mus = np.arange(-65, -34.9, 2.5)
 sigmas = [1.0, 3.0, 5.0]
 colors = [GRAY, BLUE, ORANGE]
+# 膜電位は使わないので、every を大きくして記録を省く
 n = 40
 duration = 6000.0
 mu_grid, sigma_grid = (x.ravel() for x in np.meshgrid(mus, sigmas))
-times, ids, *_ = simulate_white(mu_grid, sigma_grid, duration, n, rng, p)
+times, ids, *_ = simulate_white(mu_grid, sigma_grid, duration, n, rng, every=10**9)
 counts = np.bincount(ids // n, minlength=len(mu_grid))
 rates = 1000 * counts / (n * duration)
 cvs = np.full(len(mu_grid), np.nan)
@@ -389,9 +456,9 @@ for c in np.flatnonzero(rates > 10):  # 発火が少ない条件では、CVを�
     cvs[c] = isi.std() / isi.mean()
 
 expected_rates = np.array(
-    [1000 * theory_rate(m, s, p) for m, s in zip(mu_grid, sigma_grid)]
+    [1000 * theory_rate(m, s) for m, s in zip(mu_grid, sigma_grid)]
 )
-expected_cvs = np.array([theory_cv(m, s, p) for m, s in zip(mu_grid, sigma_grid)])
+expected_cvs = np.array([theory_cv(m, s) for m, s in zip(mu_grid, sigma_grid)])
 assert np.abs(rates - expected_rates).max() < 1.5
 assert np.nanmax(np.abs(cvs - expected_cvs)) < 0.05
 
@@ -402,13 +469,13 @@ for s, color in zip(sigmas, colors):
     axes[0].plot(mus, rates[chosen], "o", color=color, ms=5)
     axes[0].plot(
         mu_line,
-        [1000 * theory_rate(m, s, p) for m in mu_line],
+        [1000 * theory_rate(m, s) for m in mu_line],
         color=color,
         lw=1.5,
         label=f"σ = {s:.0f} mV",
     )
     axes[1].plot(mus, cvs[chosen], "o", color=color, ms=5)
-    axes[1].plot(mu_line, [theory_cv(m, s, p) for m in mu_line], color=color, lw=1.5)
+    axes[1].plot(mu_line, [theory_cv(m, s) for m in mu_line], color=color, lw=1.5)
 for ax in axes:
     ax.axvline(p.v_th, color=GRAY, lw=1, ls="--")
     ax.set_xlabel("Mean input μ (mV)")
@@ -419,7 +486,7 @@ axes[1].set_ylim(0, 1.05)
 plt.show()
 
 for m in (-55.0, -45.0):
-    values = "、".join(f"{1000 * theory_rate(m, s, p):.1f}" for s in sigmas)
+    values = "、".join(f"{1000 * theory_rate(m, s):.1f}" for s in sigmas)
     print(f"μ = {m:.0f} mV の発火率（σ = 1、3、5 mV）: {values} Hz")
 
 # %% [markdown]
@@ -446,7 +513,7 @@ target = 40.0  # [Hz]
 
 def excess_rate(mu, sigma):
     """発火率の理論値と target の差 [Hz] を求める。"""
-    return 1000 * theory_rate(mu, sigma, p) - target
+    return 1000 * theory_rate(mu, sigma) - target
 
 
 fig, axes = plt.subplots(
@@ -455,7 +522,7 @@ fig, axes = plt.subplots(
 matched = {}
 for ax, s in zip(axes, [1.0, 5.0]):
     mu = brentq(excess_rate, -65, -45, args=(s,))
-    times, ids, *_ = simulate_white(mu, s, 3000, 200, rng, p)
+    times, ids, *_ = simulate_white(mu, s, 3000, 200, rng, every=10**9)
     isi = intervals(times, ids)
     matched[s] = isi.std() / isi.mean()
     rate = 1000 * len(times) / (200 * 3000)
@@ -485,7 +552,7 @@ ratios = {}
 for mu, duration, n, color in [(-55.0, 4000, 200, BLUE), (-60.0, 4000, 1000, ORANGE)]:
     largest = 2 * sigma**2 / (mu - p.e_l)  # 抑制性のスパイクが0になる J
     js = np.linspace(0.3, largest, 6)
-    expected = 1000 * theory_rate(mu, sigma, p)
+    expected = 1000 * theory_rate(mu, sigma)
     ratio = []
     for j_large in js:
         times, _, elapsed, *_ = simulate_spikes(mu, sigma, j_large, duration, n, rng)
@@ -529,7 +596,7 @@ assert ratios[-60.0][-1] > 4
 #
 # 1. **釣り合った入力の追加**: $\mu$ = −55 mV、$\sigma$ = 3 mV、$J$ = 0.3 mV の条件に、興奮と抑制のスパイクを、1 msあたり10回ずつ加えてください。
 #    $\mu$ は変わりません。発火率とCVはどう変わるでしょうか。
-# 2. **時間刻みによる誤差**: `src/neurons/diffusion.py` の `simulate_white` をノートブックのセルに写し、刻みの途中でしきい値に届いた確率を補う計算を外してください。
+# 2. **時間刻みによる誤差**: `simulate_white` から、刻みの途中でしきい値に届いた確率を補う計算を外してください。
 #    $\mu$ = −55 mV、$\sigma$ = 3 mV で、`dt` が 0.1 ms と 0.01 ms の場合の発火率を、理論値と比べてください。
 # 3. **リセット電位とCV**: リセット電位を −65 mV から −52 mV に上げてください。
 #    $\mu$ = −55 mV、$\sigma$ = 5 mV のとき、CVは1を超えるでしょうか。
@@ -537,8 +604,8 @@ assert ratios[-60.0][-1] > 4
 # <details>
 # <summary>ヒント</summary>
 #
-# 1. 3.1節の式で新しい $\sigma$ を求め、`theory_rate(mu, sigma, p)` と `theory_cv(mu, sigma, p)` に入れます。`theory_rate` の単位は 1/ms です。
-# 2. `crossed` を `new >= params.v_th` に置き換えます。0.01 msの計算には、1分ほどかかることがあります。
+# 1. 3.1節の式で新しい $\sigma$ を求め、`theory_rate` と `theory_cv` に入れます。`theory_rate` の単位は 1/ms です。
+# 2. `crossed` を `new >= p.v_th` に置き換えます。0.01 msの計算には、1分ほどかかることがあります。
 #    どちらの方向にずれるか、刻みを細かくするとずれがどう変わるかに注目してください。
 # 3. `from dataclasses import replace` を実行し、`p = replace(p, v_reset=-52.0)` とします。
 #    リセットされた直後の膜電位が、しきい値と $\mu$ のどちらに近いかを考えてください。
@@ -561,7 +628,7 @@ assert ratios[-60.0][-1] > 4
 # この回のモデルでは、スパイクが届くと膜電位がすぐに跳びます。
 # 202のように入力が時間をかけて減る場合は、異なる時刻の変動が無関係ではなくなるので、白色雑音への置き換えにも誤差が生じます。
 #
-# 次の204では、入力のノイズを、膜電位としきい値の差で決まる発火の確率に置き換え、この回の結果と比べます。
+# 次の205では、直前の活動によって、シナプス（synapse）が伝える強さが一時的に変わる短期可塑性（short-term plasticity）を扱います。
 #
 # ### 参考文献
 #
