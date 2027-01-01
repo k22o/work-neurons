@@ -9,14 +9,12 @@
 # ### なぜ形を考えるのか
 #
 # 点のモデルでは、どのシナプス（synapse）に届いた入力も、大きさが同じなら同じ効果を持ちます。
-# 形を考えると、次の2つの違いが生じます。
-#
-# - **位置による違い**: 細胞体から遠い入力ほど、細胞体に届くまでに小さくなり、遅くなる。
-# - **組み合わせによる違い**: 同じ数の入力でも、1か所に集まるか、広く分かれて届くかで、合計の効果が変わる。
+# 形を考えると、効果は入力が届く位置によって変わります。細胞体から遠い入力ほど、細胞体に届くまでに小さくなり、遅くなります。
+# その程度は、樹状突起の太さによっても変わります。
 #
 # 実際に、大脳皮質（cerebral cortex）の錐体細胞（pyramidal cell）で細胞体と樹状突起の電位を同時に記録すると、2点の間で大きな減衰（attenuation）が見られます（StuartとSpruston、1998）。
 #
-# この回では、樹状突起を短い区画に分けるマルチコンパートメントモデル（multi-compartment model）を作り、この2つを調べます。
+# この回では、樹状突起を短い区画に分けるマルチコンパートメントモデル（multi-compartment model）を作り、入力の位置と樹状突起の太さの影響を調べます。
 #
 # ### 目次
 #
@@ -69,8 +67,7 @@
 # 突起が太いと、中を流れやすくなり、電位は遠くまで届きます。一方で、膜の面積も増えるので、同じ電流による電位の変化は小さくなります。
 #
 # もう1つ大切なのは、シナプスの電流が、その場所の電位で決まることです。
-# 入力が1か所に集まると、その場所の電位が反転電位に近づき、入力が増えても電流が増えにくくなります。これを飽和（saturation）と呼びます。
-# 入力が広く分かれていれば、それぞれの場所の電位は上がりすぎず、飽和は起こりにくくなります。
+# 同じ場所に入力が続くと、その場所の電位が反転電位に近づき、入力が増えても電流が増えにくくなります。これを飽和（saturation）と呼びます。
 
 # %% [markdown]
 # ## 3. 数式の導出
@@ -387,84 +384,49 @@ assert peaks[1.0][-1] < 0.8 * min(peaks[2.0][-1], peaks[4.0][-1])
 #
 # ### 5.3 発火への影響
 #
-# 最後に、入力が不規則に届き続ける場合の発火率を求めます。入力は、1秒あたり平均1500個のポアソン過程（Poisson process）とします。
-# 10 Hz で発火するニューロン150個から届く場合に相当します。入力の数は、すべての条件で同じです。
+# 最後に、1つの位置に入力が不規則に届き続ける場合の発火率を求めます。入力は、1秒あたり平均1500個のポアソン過程（Poisson process）とします。
+# 10 Hz で発火するニューロン150個から届く場合に相当します。入力の数と時刻は、すべての条件で同じです。変えるのは、入力の位置と樹状突起の太さだけです。
 
 # %%
-half_width = 10  # 分ける範囲。中心の前後の区画の数
-
-
-def spread_over(center):
-    """center の前後に均等に分けるときの、各区画の割合。"""
-    near = np.abs(np.arange(neuron.n + 1) - center) <= half_width
-    return near / near.sum()
-
-
 rng = np.random.default_rng(0)
 duration = 5000.0  # [ms]
 input_rate = 1.5  # [1/ms]
 total = rng.poisson(input_rate * DT, round(duration / DT))
 
 positions = np.arange(2, neuron.n + 1, 4)
-at_one_site = total[:, None, None] * one_each[positions]
+arrivals = total[:, None, None] * one_each[positions]
 
-fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.6), sharey=True, layout="constrained")
-rates = {}
+fig, ax = plt.subplots(figsize=(5.4, 3.6), layout="constrained")
 for d, alpha in zip(diameters, shades):
-    _, _, count = simulate(Neuron(diameter=d), at_one_site, positions, V_TH)
-    rates[d] = count / duration * 1000
-    axes[0].plot(
+    _, _, count = simulate(Neuron(diameter=d), arrivals, positions, V_TH)
+    rates = count / duration * 1000
+    ax.plot(
         neuron.x[positions],
-        rates[d],
+        rates,
         "o-",
         color=ORANGE,
         alpha=alpha,
         ms=4,
         label=f"{d:.0f} µm",
     )
-    print(f"1か所、直径 {d:.0f} µm: {np.round(rates[d]).astype(int)} Hz")
-
-# 範囲が樹状突起に収まる位置だけを使う
-inside = (positions >= half_width) & (positions <= neuron.n - half_width)
-centers = positions[inside]
-distributed = np.stack([rng.multinomial(total, spread_over(c)) for c in centers], 1)
-_, _, count = simulate(neuron, distributed, centers, V_TH)
-spread_rates = count / duration * 1000
-print(f"分散、直径 2 µm: {np.round(spread_rates).astype(int)} Hz")
-
-axes[1].plot(
-    neuron.x[centers], spread_rates, "o-", color=BLUE, ms=4, label="Spread (±200 µm)"
-)
-axes[1].plot(
-    neuron.x[centers],
-    rates[2.0][inside],
-    "o-",
-    color=ORANGE,
-    alpha=shades[1],
-    ms=4,
-    label="Clustered",
-)
-axes[0].set_title("Clustered input")
-axes[0].set_xlabel("Input distance from soma (µm)")
-axes[0].set_ylabel("Firing rate (Hz)")
-axes[0].legend(title="Diameter", fontsize=9)
-axes[1].set_title("Diameter 2 µm")
-axes[1].set_xlabel("Center of input (µm)")
-axes[1].legend(fontsize=9)
+    print(f"直径 {d:.0f} µm: {np.round(rates).astype(int)} Hz")
+ax.set_xlabel("Input distance from soma (µm)")
+ax.set_ylabel("Firing rate (Hz)")
+ax.legend(title="Diameter", fontsize=9)
 plt.show()
 
 # %% [markdown]
-# 左は入力を1か所に集めた場合、右は、直径 2 µm で、集めた場合と、前後 200 µm に分けた場合の比較です。
-#
 # - **位置**: 同じ入力でも、細胞体から遠いほど発火率が低い。直径 2 µm では、30 µm の位置で 64 Hz だが、約 500 µm より遠いと発火しない。
 # - **太さ**: 細い樹状突起では、少し離れただけで発火しなくなる。太い樹状突起では、近い入力による発火率は低いが、先端に近い入力でも発火する。
 #   細い樹状突起や先端の近くでは、入力が続くとその場所の電位が大きく上がる。発火しなくなるのは、減衰に加えて、飽和によって電流が減るためである。
-# - **集め方**: 中心の位置が同じなら、分けたほうが発火率が高い。350 µm では、14 Hz から 22 Hz に増える。分けると、2節で述べた飽和が弱くなるためである。
 #
-# ただし、この結果は、樹状突起が電流を受け身（passive）で伝えるだけのモデルのものです。
-# 実際の樹状突起には、電位に応じて開くイオンチャネル（ion channel）があり、結果が変わることがあります。
-# Polskyら（2004）は、ラットの大脳皮質の錐体細胞で、細い枝の近い場所に届いた2つの入力の合計が、S字形の曲線に従うことを報告しました。
-# 入力がある強さを超えると、近くに集まったほうが強く働くことがあります。
+# 点のモデルでは、入力の数と強さが同じなら、発火率も同じです。このモデルでは、届く位置だけで、発火率が 64 Hz から 0 Hz まで変わります。
+# つまり、ニューロンの出力は、シナプスの強さだけでなく、どこに届くかによっても決まります。
+# 点のモデルで使う結合の重みは、シナプスの強さと位置の影響を、1つにまとめた値とみなせます。
+#
+# 発火率の値や、発火しなくなる距離は、選んだパラメータによって変わります。位置と太さによる変化の傾向に注目してください。
+# また、このモデルの樹状突起は、電流を受け身（passive）で伝えるだけです。
+# 実際の樹状突起には、電位に応じて開くイオンチャネル（ion channel）もあり、この結果がそのまま当てはまるとは限りません。
 
 # %% [markdown]
 # ## 6. 演習問題、まとめ、参考文献
@@ -501,7 +463,7 @@ plt.show()
 # - 電位が減衰する距離の目安は、長さ定数 $\lambda$ です。直径の平方根に比例します。
 # - 細胞体の膜が広いと、樹状突起から細胞体への減衰は、逆向きの減衰より大きくなります。
 # - 太い樹状突起は、遠くまで電位を伝えますが、膜の面積が広いので、近い入力の効果は小さくなります。
-# - 受け身の樹状突起では、入力が1か所に集まると飽和が強く起こり、広く分かれた場合より発火率が低くなります。
+# - 点のモデルの結合の重みは、シナプスの強さと位置の影響を、1つにまとめた値とみなせます。
 #
 # 位置による差は、シナプスの側で補われることもあります。
 # 海馬（hippocampus）の錐体細胞では、遠いシナプスほどその場所のEPSPが大きく、細胞体でのEPSPの大きさが、シナプスの位置にほとんどよらないことが報告されています（MageeとCook、2000）。
@@ -517,5 +479,3 @@ plt.show()
 #   *Journal of Neuroscience*, 18(10), 1998
 # - Magee and Cook, "Somatic EPSP amplitude is independent of synapse location in hippocampal pyramidal neurons",
 #   *Nature Neuroscience*, 3(9), 2000
-# - Polsky, Mel and Schiller, "Computational subunits in thin dendrites of pyramidal cells",
-#   *Nature Neuroscience*, 7(6), 2004
