@@ -4,7 +4,11 @@
 # **問い: 記憶を回路の安定状態として表せるか**
 #
 # 401では、活動に応じて重みが変わる学習則（learning rule）を調べました。
-# このノートブックでは、Hebb則（Hebbian rule）で重みを決めた回路に、複数の記憶を保存します。
+# このノートブックでは、Hebb則（Hebbian rule）で重みを決めたHopfieldネットワーク（Hopfield network）に、複数の記憶を保存します。
+#
+# Hopfieldネットワークは、**活動が高いか低いかの2つの状態だけをとるニューロンを、互いにつないだ回路のモデル**です。
+# 各ニューロンは、ほかのニューロンからの入力に合わせて状態を変えます。どのニューロンも変わらなくなった安定状態（stable state）を、記憶とみなします。
+#
 # 記憶の一部や、ノイズ（noise）の混じった記憶から元の記憶を取り出せるか、いくつまで保存できるかを確かめます。
 #
 # 1. 主要な用語
@@ -382,19 +386,14 @@ for n, n_networks in networks.items():
     first_error[n] = error.mean(axis=0)
 retained = {n: np.array([np.mean(m) for m in ms]) for n, ms in final_overlap.items()}
 
-fig, axes = plt.subplots(1, 2, figsize=(10, 3.6), layout="constrained")
-alpha = np.linspace(0.04, 0.2, 200)
-axes[0].plot(alpha, error_probability(alpha) * 100, color=GRAY, label="Theory")
-axes[0].plot(loads, first_error[1000] * 100, "o", color=BLUE, label="N = 1000")
-axes[0].set_ylabel("Errors at first update (%)")
+fig, ax = plt.subplots(figsize=(6, 3.8), layout="constrained")
 for (n, m), color in zip(retained.items(), [GRAY, ORANGE, BLUE], strict=True):
-    axes[1].plot(loads, m, "o-", color=color, ms=4, label=f"N = {n}")
-axes[1].axvline(ALPHA_C, color="k", ls=":", lw=1, label="Theory (large N)")
-axes[1].set_ylim(0, 1.05)
-axes[1].set_ylabel("Mean final overlap")
-for ax in axes:
-    ax.set_xlabel("Load P / N")
-    ax.legend(fontsize=9)
+    ax.plot(loads, m, "o-", color=color, ms=4, label=f"N = {n}")
+ax.axvline(ALPHA_C, color="k", ls=":", lw=1, label="Capacity (large N)")
+ax.set_ylim(0, 1.05)
+ax.set_xlabel("Load P / N")
+ax.set_ylabel("Mean final overlap")
+ax.legend(fontsize=9)
 plt.show()
 
 print(f"α = {ALPHA_C} で最初に誤る確率: {error_probability(ALPHA_C):.2%}")
@@ -406,20 +405,19 @@ values = "、".join(
     for load, m in zip(loads[4:], final_overlap[1000][4:], strict=True)
 )
 print(f"N = 1000 で重なりが 0.9 を超えた記憶の割合: {values}")
+# 3.3節の式が、回路で数えた誤りの割合と合うことを確かめる
 np.testing.assert_allclose(first_error[1000], error_probability(loads), atol=0.003)
 assert all(m[2] > 0.97 for m in retained.values())
 assert retained[1000][-1] < retained[400][-1] < retained[100][-1]
 assert retained[1000][-1] < 0.5
 
 # %% [markdown]
-# 左の図は、最初の更新で誤る確率です。3.3節の式とよく合い、負荷とともに滑らかに増えます。
-# $\alpha = 0.138$ でも、誤る確率は1%未満です。
-#
-# 右の図は、更新を続けた後の重なりです。
+# 図は、更新を続けた後の重なりです。
 # $\alpha = 0.1$ までは、どの大きさの回路でも1に近い値を保ちます。
-# $N = 1000$ の回路では、0.138を超えると重なりが急に下がり、記憶が失われます。最初の少数の誤りが、更新を続けるうちに増えるためです。
+# $N = 1000$ の回路では、0.138を超えると重なりが急に下がり、記憶が失われます。
+# 3.3節の式では、$\alpha = 0.138$ でも、最初の更新で誤る確率は1%未満です。それでも重なりが下がるのは、この少数の誤りが、更新を続けるうちに増えるためです。
 #
-# 点線の0.138は、$N$ が十分に大きい場合の理論値です。
+# 点線は、3.3節で紹介した、Amitらによる記憶容量 $\alpha_c \approx 0.138$ です。$N$ が十分に大きい場合の値で、この回では導出していません。
 # 小さい回路では、パターンの選ばれ方によって結果がばらつくので、落ち込みは緩やかになります。
 # $N$ を増やすほど、落ち込みは急になります。
 #

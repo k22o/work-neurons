@@ -5,6 +5,9 @@
 #
 # このノートブックでは、最も基本的なLIF（Leaky Integrate-and-Fire、漏れ積分発火）モデルを導出し、実装します。
 #
+# LIFモデルは、**膜電位（membrane potential）の変化を1つの式で表し、発火（firing）をリセットの規則で表すモデル**です。
+# 膜電位は、入力で上がり、入力がなければ元の値に戻っていきます。しきい値（threshold）に達したら発火したとみなし、決まった値に戻します。
+#
 # 今回の問いは「入力の積分」です。LIFモデルは膜の性質だけを残しているので、積分の仕組みを見通しよく調べられます。
 # ほかのモデルとの違いは、[READMEの第1部](../../README.md#第1部-単一ニューロン)にまとめています。
 #
@@ -12,7 +15,7 @@
 # 2. 考え方
 # 3. 数式の導出
 # 4. 実装
-# 5. 理論値との比較
+# 5. 計算の誤差と、モデルの性質
 # 6. パラメータを変える実験
 # 7. 演習問題、まとめ、参考文献
 
@@ -237,7 +240,7 @@ plt.show()
 # LIFモデルは、スパイクの波形そのものを計算しません。
 
 # %% [markdown]
-# ## 5. 理論値との比較
+# ## 5. 計算の誤差と、モデルの性質
 #
 # ### 5.1 オイラー法の誤差
 #
@@ -281,8 +284,7 @@ print(f"dt = 0.05 ms の最大誤差: {errors[dts == 0.05][0]:.3f} mV")
 #
 # ### 5.2 膜電位は「漏れのある積分」か
 #
-# 時間とともに変わる入力を与え、シミュレーションの結果を3.2節の積分の式と比べます。
-# 漏れのない積分 $E_L + \frac{1}{C}\int_0^t I(s)\,ds$ も並べます。
+# 時間とともに変わる入力を与え、LIFモデルの膜電位を、漏れのない積分 $E_L + \frac{1}{C}\int_0^t I(s)\,ds$ と比べます。
 
 # %%
 t = np.arange(round(80 / dt) + 1) * dt
@@ -294,36 +296,32 @@ current[(t_in >= 30) & (t_in < 35)] = 1.2
 v_sim, spikes = simulate_lif(current, dt, p)
 assert len(spikes) == 0  # しきい値に達しない範囲で比べる
 
-# 積分の式を、各時刻までの入力の重みつき和として計算する
+# 3.2節の積分の式を、各時刻までの入力の重みつき和として計算し、シミュレーションを検算する
 kernel = np.exp(-t[1:] / p.tau)
 v_leaky = p.e_l + np.convolve(current, kernel)[: len(current)] * dt / p.c
+assert np.abs(v_sim[1:] - v_leaky).max() < 0.05
+
 v_perfect = p.e_l + np.cumsum(current) * dt / p.c
 
 fig, axes = plt.subplots(2, 1, figsize=(7, 4.6), sharex=True, height_ratios=[1, 3])
 axes[0].plot(t_in, current, color=INK)
 axes[0].set_ylabel("I (nA)")
 axes[1].plot(t[1:], v_perfect, color=ORANGE, label="Integral without leak")
-axes[1].plot(t, v_sim, color=BLUE, label="Simulation")
-axes[1].plot(t[1:], v_leaky, color=INK, ls=":", label="Leaky integral")
+axes[1].plot(t, v_sim, color=BLUE, label="LIF model")
 axes[1].set_xlabel("Time (ms)")
 axes[1].set_ylabel("V (mV)")
 axes[1].legend(loc="upper left", fontsize=9)
 fig.tight_layout()
 plt.show()
 
-max_diff = np.abs(v_sim[1:] - v_leaky).max()
-assert max_diff < 0.05
-print(f"シミュレーションと漏れのある積分の最大差: {max_diff:.3f} mV")
-
 # %% [markdown]
-# シミュレーションは、漏れのある積分の式と重なります。
+# LIFモデルの膜電位は、3.2節の式で表される、漏れのある積分です。
 # 漏れのない積分との差は、入力が始まった直後には小さく、時間が経つほど広がります。
 # 漏れのない積分は入力をいつまでも覚えていますが、LIFニューロンは入力が止まると忘れていきます。
 #
 # ### 5.3 f-I曲線
 #
-# 一定電流を流したときの発火率を、3.4節の理論式と比べます。
-# 発火率は、最初と最後の発火の間隔から求めます。
+# 一定電流を流したときの発火率を、3.4節の式で求めます。
 
 
 # %%
@@ -339,38 +337,34 @@ def theoretical_rate(current, params):
 
 
 def measured_rate(amp, params, dt=0.02, duration=500):
-    """一定電流でシミュレーションしたときの発火率 [Hz]。"""
+    """一定電流でシミュレーションし、最初と最後の発火の間隔から求めた発火率 [Hz]。"""
     _, spikes = simulate_lif(np.full(round(duration / dt), amp), dt, params)
     if len(spikes) < 2:
         return 0.0
     return 1000 * (len(spikes) - 1) / (spikes[-1] - spikes[0])
 
 
+# 3.4節の式が、シミュレーションと合うことを確かめる
 amps = np.arange(1.0, 6.01, 0.5)
 measured = np.array([measured_rate(a, p) for a in amps])
 expected = theoretical_rate(amps, p)
+firing = expected > 0
+assert (measured[~firing] == 0).all()
+assert np.abs(measured[firing] / expected[firing] - 1).max() < 0.02
+
 fine = np.linspace(0.5, 6, 1000)
 
 fig, ax = plt.subplots(figsize=(6, 3.8))
-ax.plot(fine, theoretical_rate(fine, p), color=BLUE, label="Theory")
-ax.plot(amps, measured, "o", color=ORANGE, ms=7, mec="white", label="Simulation")
+ax.plot(fine, theoretical_rate(fine, p), color=BLUE)
 ax.axvline(p.i_th, color=GRAY, lw=1, ls="--")
 ax.text(p.i_th - 0.08, 150, "$I_{th}$", color=GRAY, ha="right")
 ax.set_xlabel("Input current (nA)")
 ax.set_ylabel("Firing rate (Hz)")
 ax.set_title("f-I curve")
-ax.legend()
 fig.tight_layout()
 plt.show()
 
-firing = expected > 0
-assert (measured[~firing] == 0).all()
-rel_error = np.abs(measured[firing] / expected[firing] - 1).max()
-assert rel_error < 0.02
-print(f"発火率の最大相対誤差: {rel_error:.2%}")
-
 # %% [markdown]
-# シミュレーションは理論値とよく一致します。
 # 発火率は $I_{th}$ を超えたところで0から急に立ち上がり、電流が増えると伸びが緩やかになります。
 # 発火の間隔は不応期より短くならないため、発火率の上限は $1/t_{ref}$ = 500 Hz です。
 
@@ -476,7 +470,7 @@ plt.show()
 #
 # - 膜から電流が漏れるため、正確には「漏れのある積分」です。古い入力ほど影響が小さくなります。
 # - どれくらい昔の入力まで足し合わせるかは、膜時定数 $\tau = RC$ で決まります。
-# - 一定電流に対する発火率は理論式で計算でき、シミュレーションと一致します。
+# - 一定電流に対する発火率は、シミュレーションをしなくても式で計算できます。
 #
 # LIFモデルでは、発火の規則を人の手で加えました。
 # 次の102では、Hodgkin-Huxleyモデルを使い、スパイクが膜の性質から生まれる仕組みを調べます。

@@ -15,19 +15,20 @@
 #
 # 実際に、大脳皮質（cerebral cortex）の1つの錐体細胞（pyramidal cell）から出た信号が、別の錐体細胞へは弱まりながら、ある介在ニューロン（interneuron）へは強まりながら伝わることが報告されています（Markramほか、1998）。
 #
-# ### Hebb則やSTDPとの違い
+# ### 学習で生じる変化との違い
 #
-# 401で扱ったHebb則（Hebbian rule）とSTDP（Spike-Timing-Dependent Plasticity、スパイクタイミング依存可塑性）も、シナプスの伝わりやすさを変えます。
+# シナプスの伝わりやすさには、学習によって生じ、長く残る変化もあります。
+# この変化を表す規則には、Hebb則（Hebbian rule）やSTDP（Spike-Timing-Dependent Plasticity、スパイクタイミング依存可塑性）があり、401で詳しく扱います。
 # 短期可塑性とは、変化のきっかけと、続く時間が違います。
 #
-# | | 短期可塑性（205） | Hebb則・STDP（401） |
+# | | 短期可塑性 | 学習で生じる変化（Hebb則、STDP） |
 # | --- | --- | --- |
 # | きっかけ | 送り手の活動だけ | 送り手と受け手の両方の活動 |
 # | 続く時間 | 数百ミリ秒から数秒で元に戻る | 長く残る |
 # | 役割 | 今の信号の伝え方を変える | 学習と記憶 |
 #
 # 2つの変化は、同じシナプスで同時に働きます。大まかには、受け手に伝わる量は、結合の強さ $w$ と、この回で扱う放出量の積で表せます。
-# $w$ はHebb則やSTDPでゆっくり変わり、放出量は直前の活動ですぐに変わります。この回では、$w$ は変わらないとし、放出量だけを調べます。
+# $w$ は学習でゆっくり変わり、放出量は直前の活動ですぐに変わります。この回では、$w$ は変わらないとし、放出量だけを調べます。
 #
 # ### 目次
 #
@@ -252,7 +253,8 @@ plt.show()
 #
 # ### 5.1 発火率が一定のとき、何が伝わるか
 #
-# ポアソン過程の入力を2000本ずつ与え、定常状態での放出量を求めます。線は3.2節の式、点はシミュレーションです。
+# ポアソン過程の入力を受けるときの、定常状態での放出量を、3.2節の式で求めます。
+# この式は近似ですが、シミュレーションとの差が小さいことを、コードの`assert`で確かめています。
 
 # %%
 rng = np.random.default_rng(0)
@@ -273,25 +275,26 @@ fig, axes = plt.subplots(1, 3, figsize=(11, 3.4), sharex=True, layout="constrain
 inputs = [poisson_spikes(np.full(settled + 1000, r)) for r in rates]
 for name, synapse in synapses.items():
     color = colors[name]
+    # 3.2節の式が、2000本の入力によるシミュレーションと合うことを確かめる。
     # 1ステップの平均の放出量を、1秒あたりの値に直す
     measured = np.array(
         [simulate(synapse, s)[2][settled:].mean() * 1000 / dt for s in inputs]
     )
+    u, x = synapse.steady_state(rates)
+    total = rates * u * x
+    assert np.abs(measured / total - 1).max() < 0.12
+
     u, x = synapse.steady_state(rate_line)
     axes[0].plot(rate_line, u * x, color=color, label=name)
-    axes[0].plot(rates, measured / rates, "o", color=color, ms=5)
     ax = axes[1] if name == "Depression" else axes[2]
     ax.plot(rate_line, rate_line * u * x, color=color)
-    ax.plot(rates, measured, "o", color=color, ms=5)
     ax.axhline(1000 / synapse.tau_d, color=GRAY, lw=1, ls="--")
     ax.set_title(name)
     ax.set_ylabel("Total release (1/s)")
     ax.set_ylim(0, 1100 / synapse.tau_d)
 
-    u, x = synapse.steady_state(rates)
-    assert np.abs(measured / (rates * u * x) - 1).max() < 0.12
     print(
-        f"{name}: 1秒あたりに伝わる量 20 Hz で {measured[4]:.2f}、100 Hz で {measured[-1]:.2f}"
+        f"{name}: 1秒あたりに伝わる量 20 Hz で {total[4]:.2f}、100 Hz で {total[-1]:.2f}"
     )
 axes[0].set_ylabel("Release per spike ux")
 axes[0].set_ylim(0, None)
@@ -425,9 +428,11 @@ assert onset["Facilitation"][2] > 2 * onset["Facilitation"][0]
 # - 促通が目立つと、低い発火率の範囲では、スパイクが続くほど1つのスパイクで伝わる量が増えます。
 #
 # 促通は、活動が止まった後も1秒ほど残ります。
-# この性質を使って、601で扱ったワーキングメモリ（working memory）を、発火を続けなくても保てるとする説もあります（Mongilloほか、2008）。
+# 必要な情報を数秒程度の間だけ保持する働きを、ワーキングメモリ（working memory）と呼びます。
+# 促通が残る性質を使えば、発火を続けなくても情報を保てるとする説があります（Mongilloほか、2008）。ワーキングメモリは、601で詳しく扱います。
 #
-# 次の105では、ニューロンの形に注目し、樹状突起（dendrite）に届いた入力が細胞体（soma）に伝わる様子を調べます。
+# 第2部では、外から与えた入力に対する反応を調べました。
+# 次の301からは第3部に入ります。まず、多数のニューロンを互いにつなぎ、不規則な発火が回路から自然に生じるかを調べます。
 #
 # ### 参考文献
 #

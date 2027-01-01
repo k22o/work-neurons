@@ -292,15 +292,11 @@ for p in probabilities:
     at_omission.append(errors[~given, REWARD].mean() if p < 1 else np.nan)
 
 fig, axes = plt.subplots(1, 2, figsize=(9, 3.6), layout="constrained")
-line = np.linspace(0, 1, 2)
-axes[0].plot(line, expected * line, color=BLUE, lw=1.2)
-axes[0].plot(probabilities, at_cue, "o", color=BLUE)
+axes[0].plot(probabilities, at_cue, "o-", color=BLUE)
 axes[0].set_title("At the cue")
 axes[0].set_ylim(-0.05, 1.05)
-axes[1].plot(line, 1 - line, color=BLUE, lw=1.2)
-axes[1].plot(probabilities, at_reward, "o", color=BLUE, label="Reward given")
-axes[1].plot(line, -line, color=ORANGE, lw=1.2)
-axes[1].plot(probabilities, at_omission, "o", color=ORANGE, label="Reward omitted")
+axes[1].plot(probabilities, at_reward, "o-", color=BLUE, label="Reward given")
+axes[1].plot(probabilities, at_omission, "o-", color=ORANGE, label="Reward omitted")
 axes[1].axhline(0, color=GRAY, ls=":", lw=1)
 axes[1].set_title("At the reward time")
 axes[1].legend(fontsize=9)
@@ -315,12 +311,13 @@ for k, p in enumerate(probabilities):
         f"p = {p}: 合図 {at_cue[k]:+.2f}、報酬あり {at_reward[k]:+.2f}、"
         f"報酬なし {at_omission[k]:+.2f}"
     )
+# 上で予想した値と合うことを確かめる
 np.testing.assert_allclose(at_cue, expected * probabilities, atol=0.03)
 np.testing.assert_allclose(at_reward[1:], 1 - probabilities[1:], atol=0.03)
 np.testing.assert_allclose(at_omission[:-1], -probabilities[:-1], atol=0.03)
 
 # %% [markdown]
-# 点はシミュレーションの平均、線は上で予想した値です。出力の `nan` は、その場合が一度も起こらないことを表します。
+# 点は、学習が落ち着いた後の試行の平均です。出力の `nan` は、その場合が一度も起こらないことを表します。
 #
 # 報酬の確率が高いほど、合図の時刻の誤差は大きくなり、報酬が出たときの誤差は小さくなります。
 # 同じ量の報酬でも、予測できていた分だけ、誤差は小さくなります。つまり、誤差が表すのは報酬の量そのものではなく、予測との差です。
