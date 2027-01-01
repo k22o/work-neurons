@@ -179,10 +179,9 @@
 # %%
 import matplotlib.pyplot as plt
 import numpy as np
-from sklearn.datasets import load_digits
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import train_test_split
 
+from neurons.digits import encode, load_digit_split
 from neurons.lif import LIFParams
 from neurons.plotting import apply_style
 
@@ -190,23 +189,13 @@ apply_style()
 
 LIF = LIFParams()
 DT = 1.0  # [ms]
-N_STEPS = 50  # 1枚の画像を見せるステップ数
-MAX_RATE = 0.4  # 最も明るい画素の発火率 [1/ms]
 TAU_S = 20.0  # トレースの時定数 [ms]
 W_TOTAL = 15.0  # ニューロンごとの重みの合計 [mV]
 V_INHIBITED = LIF.e_l - 30.0  # 側抑制を受けた直後の膜電位 [mV]
 ETA = 0.01  # 学習率 [mV]
 THETA_PLUS = 0.1  # 1回の発火でしきい値を上げる量 [mV]
 
-images, labels = load_digits(return_X_y=True)
-x_train, x_test, y_train, y_test = train_test_split(
-    images / 16, labels, test_size=500, stratify=labels, random_state=0
-)
-
-
-def encode(x, rng):
-    """画素の明るさ x に比例した確率で、スパイクを作る。形は（時刻、画像、画素）。"""
-    return rng.random((N_STEPS, *x.shape)) < MAX_RATE * DT * x
+x_train, x_test, y_train, y_test = load_digit_split()
 
 
 def step(v, refractory, arrived, w, theta, inhibition=True):
@@ -492,6 +481,9 @@ assert gentle["accuracy"] < 0.4 and gentle["silent"] < 0.5
 # この学習は、よく現れる形を学びますが、正答率を上げることを目的にしていません。
 # 正解を使って画素から直接学習した方法には、正答率で及びませんでした。
 #
+# STDPは、教師なし学習だけに使うものではありません。たとえばIzhikevichは2007年に、STDPによる変化をドーパミン（dopamine）の信号で調整し、
+# 報酬（reward）から学ぶモデルを示しました。この回では、正解も報酬も使わない場合を調べました。
+#
 # 次の702では、正解との誤差を減らすようにSNNを学習させます。同じデータを使い、5.1節の正答率とスパイク数を比較の基準にします。
 #
 # ### 参考文献
@@ -499,6 +491,7 @@ assert gentle["accuracy"] < 0.4 and gentle["silent"] < 0.5
 # - Alpaydin and Kaynak, "Cascading classifiers", *Kybernetika*, 34(4), 1998（手書き数字のデータ）
 # - Desai, Rutherford and Turrigiano, "Plasticity in the intrinsic excitability of cortical pyramidal neurons",
 #   *Nature Neuroscience*, 2(6), 1999
+# - Izhikevich, "Solving the distal reward problem through linkage of STDP and dopamine signaling", *Cerebral Cortex*, 17(10), 2007
 # - Masquelier and Thorpe, "Unsupervised learning of visual features through spike timing dependent plasticity",
 #   *PLoS Computational Biology*, 3(2), 2007
 # - Diehl and Cook, "Unsupervised learning of digit recognition using spike-timing-dependent plasticity",

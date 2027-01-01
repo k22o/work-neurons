@@ -10,6 +10,7 @@ dependencies = [
     "numpy>=2.6.0",
     "scikit-learn>=1.10.0",
     "scipy>=1.18.1",
+    "torch>=2.16.0",
 ]
 
 [build-system]
@@ -30,3 +31,12 @@ dev = [
 [tool.ruff]
 # notebooks/ 配下の .py は .ipynb と同期するため、.ipynb だけを検査・整形する
 extend-exclude = ["notebooks/**/*.py"]
+
+# PyTorchは、容量の小さいCPU版を入れる
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
