@@ -248,9 +248,10 @@ isi = np.diff(spikes)
 counts = count_spikes(spikes, window, duration)
 
 fig, axes = plt.subplots(1, 2, figsize=(9, 3.4))
-axes[0].hist(
+edges = np.arange(0, 301, 10)
+density, *_ = axes[0].hist(
     isi,
-    bins=np.arange(0, 301, 10),
+    bins=edges,
     # 範囲外のISIも含めた全体で割り、確率密度にする
     weights=np.full(len(isi), 1 / (len(isi) * 10)),
     color=BLUE,
@@ -269,7 +270,9 @@ axes[1].set_title("Spike count distribution")
 fig.tight_layout()
 plt.show()
 
-# 3.1節のポアソン分布と合うことを確かめる
+# 3.2節の指数分布、3.1節のポアソン分布と合うことを確かめる
+in_bin = -np.diff(np.exp(-rate * edges / 1000))  # ISIが各区間に入る確率
+assert np.abs(density * 10 - in_bin).max() < 0.015
 assert np.abs(observed - stats.poisson.pmf(k, rate * window / 1000)).max() < 0.03
 print(f"ISIの平均: {isi.mean():.1f} ms、標準偏差: {isi.std():.1f} ms")
 print(f"スパイク数の平均: {counts.mean():.2f}、分散: {counts.var(ddof=1):.2f}")
