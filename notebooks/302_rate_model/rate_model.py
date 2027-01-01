@@ -9,7 +9,7 @@
 # 式がスパイクの計算とどこまで合うかを確かめてから、振動が生じる条件を調べます。
 #
 # 1. 主要な用語
-# 2. 直感的な説明
+# 2. 考え方
 # 3. 数式の導出
 # 4. 実装
 # 5. パラメータを変える実験
@@ -47,7 +47,7 @@
 # | ホップ分岐 | Hopf bifurcation | 固定点の安定性が変わり、その周りに振動が現れる分岐（bifurcation） |
 
 # %% [markdown]
-# ## 2. 直感的な説明
+# ## 2. 考え方
 #
 # 同じ種類のニューロンが多数あり、似た入力を受けるとします。
 # 1つのニューロンがいつ発火するかは予測しにくくても、短い時間に集団の何割が発火するかは、平均するとばらつきが小さくなります。
@@ -139,6 +139,7 @@ import numpy as np
 
 from neurons.lif import LIFParams
 from neurons.plotting import BLUE, GRAY, INK, ORANGE, apply_style
+from neurons.spikes import spike_times
 
 apply_style()
 
@@ -263,9 +264,7 @@ class WilsonCowan:
 def frequency(x):
     """後半の波形が平均を下から横切る間隔から、振動の周波数 [Hz] を求める。"""
     late = x[len(x) // 2 :]
-    above = late > late.mean()
-    crossings = np.flatnonzero(~above[:-1] & above[1:])
-    return 1000 / (np.diff(crossings).mean() * dt)
+    return 1000 / np.diff(spike_times(late - late.mean(), dt)).mean()
 
 
 # %% [markdown]

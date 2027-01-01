@@ -8,7 +8,7 @@ GRAY = "#666666"
 INK = "#191919"
 
 
-def apply_style():
+def apply_style() -> None:
     """全ノートブック共通の見た目を matplotlib に設定する。"""
     plt.rcParams.update(
         {

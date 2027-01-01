@@ -9,7 +9,7 @@
 # このノートブックでは、変数を2つに減らし、発火するかどうかを平面上の図で読み取ります。
 #
 # 1. 主要な用語
-# 2. 直感的な説明
+# 2. 考え方
 # 3. 数式の導出
 # 4. 実装
 # 5. パラメータを変える実験
@@ -59,7 +59,7 @@
 # この回では、クラス1とクラス2の違いを5.3節で調べます。
 
 # %% [markdown]
-# ## 2. 直感的な説明
+# ## 2. 考え方
 #
 # 102のスパイクは、速さの違う2つの働きから生まれました。
 #
@@ -173,7 +173,7 @@ from scipy.integrate import solve_ivp
 from scipy.optimize import brentq
 
 from neurons.plotting import BLUE, GRAY, INK, ORANGE, apply_style
-from neurons.spikes import spike_times
+from neurons.spikes import spike_times, steady_rate
 
 apply_style()
 
@@ -418,13 +418,6 @@ def s_shaped(v, w, current):
     return v - v**3 / 3 - w + current, EPS * (1 + np.tanh(v / 0.2) - w)
 
 
-def steady_rate(v, dt):
-    """後半の発火率（周期の逆数）を返す。発火が続かなければ 0 とする。"""
-    spikes = spike_times(v, dt)
-    spikes = spikes[spikes > len(v) * dt / 2]
-    return 1 / np.diff(spikes).mean() if len(spikes) > 1 else 0.0
-
-
 # 発火が始まる電流は、直線では3.3節のホップ分岐、S字形では2本のヌルクラインが離れる 2/3
 models = {
     "Linear: class 2": (fhn, w_nullcline, hopf[0], [0.2, 0.45]),
@@ -452,7 +445,7 @@ for ax, (name, (model, nullcline, onset, pair)) in zip(axes, models.items()):
     ax.legend(fontsize=9)
 
     v, _ = simulate(model, onset + distance, (-1.2, 0.0), 1500)
-    rates = np.array([steady_rate(v[:, j], dt) for j in range(len(distance))])
+    rates = np.array([steady_rate(x, dt, start=750) for x in v.T])  # 後半の発火率
     onset_rate[name] = rates[2]
     color = BLUE if model is fhn else ORANGE
     axes[2].plot(distance, rates, "o", color=color, ms=5, label=name)
