@@ -236,7 +236,7 @@ import numpy as np
 from scipy.integrate import solve_ivp
 
 from neurons.plotting import BLUE, GRAY, INK, ORANGE, apply_style
-from neurons.spikes import spike_times
+from neurons.spikes import spike_times, steady_rate
 
 apply_style()
 
@@ -479,17 +479,8 @@ amps = np.arange(0, 20.1, 0.5)
 duration = 300
 v = simulate_hh(np.tile(amps, (round(duration / dt_fast), 1)), dt_fast)[0]
 
-
-def steady_rate(v, dt):
-    """最初の 100 ms を除いた発火率 [Hz]。発火が続かなければ 0 とする。"""
-    spikes = spike_times(v, dt)
-    spikes = spikes[spikes > 100]
-    if len(spikes) < 2:
-        return 0.0
-    return 1000 / np.diff(spikes).mean()
-
-
-firing_rates = np.array([steady_rate(v[:, j], dt_fast) for j in range(len(amps))])
+# 最初の 100 ms を除いて、発火率 [Hz] を求める
+firing_rates = np.array([1000 * steady_rate(x, dt_fast, start=100) for x in v.T])
 onset = np.flatnonzero(firing_rates)[0]
 
 fig, ax = plt.subplots(figsize=(6, 3.6))

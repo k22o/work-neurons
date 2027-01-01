@@ -139,6 +139,7 @@ import numpy as np
 
 from neurons.lif import LIFParams
 from neurons.plotting import BLUE, GRAY, INK, ORANGE, apply_style
+from neurons.spikes import spike_times
 
 apply_style()
 
@@ -263,9 +264,7 @@ class WilsonCowan:
 def frequency(x):
     """後半の波形が平均を下から横切る間隔から、振動の周波数 [Hz] を求める。"""
     late = x[len(x) // 2 :]
-    above = late > late.mean()
-    crossings = np.flatnonzero(~above[:-1] & above[1:])
-    return 1000 / (np.diff(crossings).mean() * dt)
+    return 1000 / np.diff(spike_times(late - late.mean(), dt)).mean()
 
 
 # %% [markdown]

@@ -11,6 +11,7 @@
 - [環境構築](#環境構築)
 - [ノートブックの使い方](#ノートブックの使い方)
 - [参考書](#参考書)
+- [参考ライブラリ](#参考ライブラリ)
 
 ## 概要
 
@@ -313,3 +314,10 @@ uv run jupytext --sync notebooks/*/*.ipynb
 
 - Gerstner et al., [Neuronal Dynamics](https://neuronaldynamics.epfl.ch/)（オンラインで無料公開）
 - Dayan and Abbott, *Theoretical Neuroscience*
+
+## 参考ライブラリ
+
+このリポジトリではモデルを自分で実装するため、次のライブラリは使っていません。
+
+- [Brian2](https://brian2.readthedocs.io/): SNNのシミュレータ。膜電位の式と、スパイクが届いたときの変化を書くだけで、モデルを計算できる。
+  - 論文: Stimberg, Brette and Goodman, "Brian 2, an intuitive and efficient neural simulator", *eLife*, 8, e47314, 2019

@@ -194,7 +194,6 @@
 # %%
 from dataclasses import dataclass, replace
 
-import brian2 as b2
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -396,68 +395,6 @@ assert abs(base_summary[0] / predicted_rate(base) - 1) < 0.2
 # %% [markdown]
 # 上の図の点は、1つのスパイクを表します。各ニューロンの発火の間隔はばらついています。
 # 発火率は、3.3節の見積もりに近い値です。
-#
-# ### Brian2との比較
-#
-# [Brian2](https://brian2.readthedocs.io/)は、スパイキングニューラルネットワーク（spiking neural network）を数式で記述して計算するライブラリです。
-# 同じ結合を使って同じモデルを書き、自作の結果と比べます。
-# 微分方程式の解き方と乱数が違うため、スパイクの時刻は一致しません。比べるのは、活動を要約した3つの値です。
-
-
-# %%
-def simulate_brian2(net, sources, duration, seed):
-    """simulate と同じモデルをBrian2で解く。伝達遅延は一定とする。"""
-    b2.prefs.codegen.target = "numpy"  # Cコンパイラがなくても動くようにする
-    b2.start_scope()
-    b2.seed(seed)
-    b2.defaultclock.dt = dt * b2.ms
-
-    neurons = b2.NeuronGroup(
-        net.n,
-        "dv/dt = (e_l - v) / tau : 1 (unless refractory)",
-        threshold="v >= v_th",
-        reset="v = v_reset",
-        refractory=p.t_ref * b2.ms,
-        method="exact",
-        namespace={
-            "e_l": p.e_l,
-            "v_th": p.v_th,
-            "v_reset": p.v_reset,
-            "tau": p.tau * b2.ms,
-        },
-    )
-    neurons.v = np.random.default_rng(seed).uniform(p.e_l, p.v_th, net.n)
-
-    source = sources.ravel()
-    synapses = b2.Synapses(
-        neurons, neurons, "w : 1", on_pre="v_post += w", delay=net.delay[0] * b2.ms
-    )
-    synapses.connect(i=source, j=np.repeat(np.arange(net.n), sources.shape[1]))
-    synapses.w = np.where(source < net.n_e, net.j, -net.g * net.j)
-
-    external = b2.PoissonInput(
-        neurons, "v", net.c_e, net.eta * threshold_rate(net) / b2.ms, net.j
-    )
-    monitor = b2.SpikeMonitor(neurons)
-    b2.Network(neurons, synapses, external, monitor).run(duration * b2.ms)
-    return np.asarray(monitor.t / b2.ms), np.asarray(monitor.i)
-
-
-brian_spikes = simulate_brian2(base, sources, duration, seed=1)
-brian_summary = summarize(*brian_spikes, base, duration)
-
-for name, values in [("自作", base_summary), ("Brian2", brian_summary)]:
-    print("{}: 発火率 {:.1f} Hz、CV {:.2f}、Fano因子 {:.0f}".format(name, *values))
-assert abs(brian_summary[0] / base_summary[0] - 1) < 0.05
-assert abs(brian_summary[1] - base_summary[1]) < 0.05
-assert abs(brian_summary[2] / base_summary[2] - 1) < 0.4
-
-# %% [markdown]
-# 3つの値は、どれも近くなりました。
-#
-# 自作版では、遅れて届く変化の管理や不応期の処理を自分で書きました。
-# Brian2では、膜電位の式と、スパイクが届いたときの変化を書くだけで済みます。
-# 仕組みを学ぶには自作が、複雑なモデルを試すにはBrian2が向いています。
 
 # %% [markdown]
 # ## 5. パラメータを変える実験
@@ -712,4 +649,3 @@ assert spread_out[2] < same[2] / 2
 #   *Science*, 274(5293), 1996
 # - Gerstner et al., *Neuronal Dynamics*,
 #   [13.4 Networks of leaky integrate-and-fire neurons](https://neuronaldynamics.epfl.ch/online/Ch13.S4.html)
-# - Stimberg, Brette and Goodman, "Brian 2, an intuitive and efficient neural simulator", *eLife*, 8, e47314, 2019
