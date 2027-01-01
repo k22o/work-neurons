@@ -436,6 +436,8 @@ assert random_closeness[-1] > 0.6
 # 画像を見せている間、画素の明るさは変わらないので、過去の入力を記録するトレースの働きも、十分には試していません（演習2）。
 # ニューロンどうしが結合した回路や、長い時間を扱う課題では、近似の粗さが結果に影響することがあります。
 #
+# 次の801からは第8部に入ります。回路の中の結合を学習せず、活動を読み取る重みだけを学習して、時系列を処理できるかを調べます。
+#
 # ### 参考文献
 #
 # - Yagishita et al., "A critical time window for dopamine actions on the structural plasticity of dendritic spines",
